@@ -3,6 +3,7 @@
 import copy
 import csv
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -706,7 +707,12 @@ def test_deoxys_barboach_refresh_repairs_category_and_preserves_physical_holo(cl
     assert card["finish"] == "holo" and card["stamp"] == "EX Deoxys"
     assert card["variant_confirmed"] and card["variant_verified_by"] == "pat"
     assert card["variant_verified_at"] == checked_at and not card["variant_observation"]
+    names = client.app.state.store.root / "cardmarket"
+    names.mkdir(exist_ok=True)
+    (names / "products_singles_6.json").write_text(
+        json.dumps({"products": [{"idProduct": 276457, "name": "Barboach"}]})
+    )
     detail = client.get(f"/api/copies/{card['id']}").json()
     assert detail["valuation"]["prudent_cents"] == 932
     assert not detail["valuation"]["needs_review"]
-    assert "isReverseHolo=Y" in detail["cardmarket_url"]
+    assert detail["cardmarket_offers"]["reverse"]

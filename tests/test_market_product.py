@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -39,12 +40,13 @@ def test_neighbours_keep_prefix_and_padding(catalog_id, expected):
     assert neighbours(catalog_id) == expected
 
 
-def test_set_code_prefers_the_printed_abbreviation():
-    assert (
-        set_code_from({"abbreviation": {"official": "GE"}, "tcgOnline": "GE"}) == "GE"
-    )
+def test_set_code_follows_the_online_codes_that_cardmarket_searches():
+    assert set_code_from({"abbreviation": {"official": "RO"}, "tcgOnline": "TR"}) == "TR"
+    assert set_code_from({"abbreviation": {"official": "GE"}, "tcgOnline": "GE"}) == "GE"
+    assert set_code_from({"abbreviation": {"official": "SIT"}}) == "SIT"
     assert set_code_from({"tcgOnline": "PR-NP"}) == "NP"
-    assert set_code_from({"tcgOnline": "HS"}) is None
+    assert set_code_from({"tcgOnline": "HS"}) == "HS"
+    assert set_code_from({"tcgOnline": "a b"}) is None
     assert set_code_from(None) is None
 
 
@@ -74,6 +76,10 @@ def client(tmp_path):
         return NEIGHBOURS[path]
 
     store = Store(tmp_path / "inventory")
+    (store.root / "cardmarket").mkdir()
+    (store.root / "cardmarket" / "products_singles_6.json").write_text(
+        json.dumps({"products": [{"idProduct": 277048, "name": "Gourgeist [Eerie Voice]"}]})
+    )
     app = create_app(store.root, price_fetch=fetch, market_fetch=market)
     with TestClient(app) as client:
         client.post(

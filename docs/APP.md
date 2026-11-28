@@ -1029,9 +1029,15 @@ Ce sont des prix demandés, pas des ventes ; frais et port restent à déduire.
 L'estimation est enregistrée dans l'historique avec les offres, sans modifier la
 carte ni son prix de référence ; la plus récente s'affiche.
 
-**Voir les offres Cardmarket** ouvre la page du produit filtrée sur la langue
-de l'exemplaire, son état ou mieux (`minCondition`) et, pour une carte Foil,
-les reverses seulement (`isReverseHolo=Y`). Les offres sont triées par prix :
+**Voir les offres Cardmarket** ouvre la recherche Cardmarket sur le nom du
+produit sans son niveau ni ses attaques, le code de l'extension, celui du jeu en ligne, et le numéro
+(« Dark Blastoise TR 20 »), ce qui mène en général au produit : le pare-feu de Cardmarket bloque les liens directs
+vers un produit (`Products?idProduct=`), et une recherche perd les filtres de
+page. La fiche nomme le produit à choisir dans les résultats, tel que l'écrit la
+liste des cartes de Cardmarket, puis les filtres à régler : langue de
+l'exemplaire, son état ou mieux et, pour une carte Foil, Reverse. Le nom vient
+du fichier téléchargé par le relevé de prix ; sans lui, la fiche propose la
+recherche déduite du nom anglais et du numéro. Les offres sont triées par prix :
 comparez celles du même état.
 
 ### Les totaux de la collection

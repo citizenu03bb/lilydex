@@ -9,11 +9,12 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 
+from ..cardmarket_guide import product_names
 from ..condition_assessment import assessment_rows
 from ..edition_check import propose_edition
 from ..inventory import Conflict, cents, now
 from ..market_product import cached_set_code
-from ..pricing import binding_market_url, cardmarket_search_url, cardmarket_url
+from ..pricing import binding_product, cardmarket_offers, cardmarket_search_url
 from ..quote_ledger import select_transcription
 from ..schemas import (
     AlbumCreate,
@@ -188,23 +189,32 @@ def register_copies(app, ctx: AppContext):
                 card["sale_estimate"]
                 and card["valuation"]["sale_estimate_cents"] is None
             )
-            card["cardmarket_url"] = cardmarket_url(
-                (snapshot or {}).get("id_product"),
-                card["language"],
-                card["condition"],
+            product = (snapshot or {}).get("id_product")
+            reverse = (
                 card["price_category"]["foil"]
                 if card["price_category"]["mode"] == "automatic"
-                else card["foil"],
+                else card["foil"]
             )
             card["reference_binding"] = store.reference.selected_binding(
                 card["reference_resolution"]
             )
             bound_quote = card["reference_resolution"]["price_selection"]["quote"] or {}
             if bound_quote.get("binding_key"):
-                card["cardmarket_url"] = binding_market_url(bound_quote["binding"])
+                product, reverse = binding_product(bound_quote["binding"])
             market_state = card["valuation"].get("market_product") or {}
             if market_state.get("verdict") == "wrong":
-                card["cardmarket_url"] = None  # That product is another card.
+                product = None  # That product is another card.
+            offers = cardmarket_offers(
+                product,
+                product_names(store.root / "cardmarket").get(product),
+                card["catalog_id"],
+                cached_set_code(db, card["catalog_id"]),
+                card["language"],
+                card["condition"],
+                reverse,
+            )
+            card["cardmarket_offers"] = offers if offers and offers["url"] else None
+            card["cardmarket_url"] = (card["cardmarket_offers"] or {}).get("url")
             card["cardmarket_search_url"] = None
             if card["catalog_id"] and (
                 not card["cardmarket_url"] or market_state.get("shared_with")

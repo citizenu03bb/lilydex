@@ -9,6 +9,15 @@ daté la quitte, il est versé ici dans le même commit.
 
 ## 2026-11-28
 
+- Le pare-feu de Cardmarket bloque les liens `Products?idProduct=` :
+  **Voir les offres Cardmarket** cherche le nom du produit, le code de
+  l'extension et le numéro, et la fiche nomme le produit et les filtres à
+  régler. Le code suit le jeu en ligne, que Cardmarket comprend (« TR 20 »
+  ouvre Tortank obscur, « RO 20 » ne fait que lister). Le relevé quotidien rafraîchit les codes d'extension, gardés 30 jours
+  (`tests/test_pricing.py`, `tests/test_prices_bulk.py`).
+- Darkrai 4/106 (Niv.40) rattaché au produit Lv.40 : sa cote passe de
+  33,40 € à 5,94 €. Le verdict « vérifié » du produit Lv.38 l'avait remplacé
+  une minute après un verdict « incorrect » juste.
 - Deux produits Cardmarket corrigés d'après le niveau et les attaques lus sur
   la photo : Skelénox 59/100 (Niv.12) passe de 46,80 € à 0,20 €, Givrali
   20/100 (Niv.46) de 30,64 € à 4,30 €. Le verdict « vérifié » du Skelénox,

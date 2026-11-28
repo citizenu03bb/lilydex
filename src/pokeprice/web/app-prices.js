@@ -111,21 +111,33 @@ function renderPriceSnapshot(parent, card) {
     });
     actions.append(refresh);
   }
-  if (card.cardmarket_url) {
+  if (card.cardmarket_offers) {
+    const offers = card.cardmarket_offers;
     const link = el("a", "Voir les offres Cardmarket");
-    link.href = card.cardmarket_url;
+    link.href = offers.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     actions.append(link);
+    const filters = [
+      offers.language ? `langue ${offers.language.toUpperCase()}` : "",
+      offers.min_condition ? `état ${offers.min_condition} ou meilleur` : "",
+      offers.reverse ? "Reverse" : "",
+    ].filter(Boolean);
     section.append(
       el(
         "p",
-        card.stamp
-          ? `Variante tamponnée « ${card.stamp} » : Cardmarket la range avec les Foil, mélangée aux reverses. Ne retenez que les offres dont le commentaire mentionne le tampon (« stamp »).`
-          : `Filtre : langue de l’exemplaire${card.condition ? `, état ${card.condition} ou meilleur` : ""}${card.foil ? ", offres Foil uniquement" : ""}. Comparez des offres de même variante.`,
+        `Cardmarket bloque les liens directs vers un produit : le lien cherche son nom. Choisissez « ${offers.product_name} » dans les résultats${filters.length ? `, puis réglez les filtres de la page : ${filters.join(", ")}` : ""}.`,
         "help",
       ),
     );
+    if (card.stamp)
+      section.append(
+        el(
+          "p",
+          `Variante tamponnée « ${card.stamp} » : Cardmarket la range avec les Foil, mélangée aux reverses. Ne retenez que les offres dont le commentaire mentionne le tampon (« stamp »).`,
+          "help",
+        ),
+      );
   } else if (card.cardmarket_search_url) {
     const link = el("a", "Chercher sur Cardmarket");
     link.href = card.cardmarket_search_url;

@@ -216,6 +216,28 @@ def test_from_guide_prices_known_products_without_any_tcgdex_request(client, tmp
     assert snapshots(store, known[0]["id"]) == 2
 
 
+def test_from_guide_refreshes_the_set_codes_of_the_cardmarket_search(client, tmp_path):
+    store = client.app.state.store
+    for position in (1, 2):
+        confirmed(client, position)
+    confirmed(client, 3, catalog_id="np-9")
+
+    class Market:
+        calls = []
+
+        def set_code(self, catalog_id):
+            self.calls.append(catalog_id.rpartition("-")[0])
+
+        def shared_with(self, *_):
+            return []
+
+    service = PriceService(store, client.fetch, market=Market())
+    guide = CardmarketGuide(tmp_path / "cm", store, fetch=files, get_json={}.get)
+    service.refresh_from_guide("manage", guide)
+    # Cards left to TCGdex ask again; the real service answers from its cache.
+    assert set(Market.calls) == {"np", "swsh7"}
+
+
 def test_from_guide_leaves_a_product_judged_wrong_to_the_usual_path(client, tmp_path):
     store = client.app.state.store
     card = confirmed(client, 1)
