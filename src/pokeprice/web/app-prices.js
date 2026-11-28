@@ -126,7 +126,7 @@ function renderPriceSnapshot(parent, card) {
     section.append(
       el(
         "p",
-        `Cardmarket bloque les liens directs vers un produit : le lien cherche son nom. Choisissez « ${offers.product_name} » dans les résultats${filters.length ? `, puis réglez les filtres de la page : ${filters.join(", ")}` : ""}.`,
+        `Cardmarket bloque les liens directs vers un produit : le lien cherche son nom dans son extension. Choisissez « ${offers.product_name} »${offers.row ? `, la ligne ${offers.row} (code de l’extension et numéro de la carte, pas ses PV ; la première ligne est souvent une autre carte)` : ""}${filters.length ? `, puis réglez les filtres de la page : ${filters.join(", ")}` : ""}.`,
         "help",
       ),
     );

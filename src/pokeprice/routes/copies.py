@@ -9,7 +9,7 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 
-from ..cardmarket_guide import product_names
+from ..cardmarket_guide import product_index
 from ..condition_assessment import assessment_rows
 from ..edition_check import propose_edition
 from ..inventory import Conflict, cents, now
@@ -206,7 +206,7 @@ def register_copies(app, ctx: AppContext):
                 product = None  # That product is another card.
             offers = cardmarket_offers(
                 product,
-                product_names(store.root / "cardmarket").get(product),
+                product_index(store.root / "cardmarket").get(product),
                 card["catalog_id"],
                 cached_set_code(db, card["catalog_id"]),
                 card["language"],

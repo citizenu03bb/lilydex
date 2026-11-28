@@ -9,11 +9,12 @@ daté la quitte, il est versé ici dans le même commit.
 
 ## 2026-11-28
 
-- Le pare-feu de Cardmarket bloque les liens `Products?idProduct=` :
-  **Voir les offres Cardmarket** cherche le nom du produit, le code de
-  l'extension et le numéro, et la fiche nomme le produit et les filtres à
-  régler. Le code suit le jeu en ligne, que Cardmarket comprend (« TR 20 »
-  ouvre Tortank obscur, « RO 20 » ne fait que lister). Le relevé quotidien rafraîchit les codes d'extension, gardés 30 jours
+- Le pare-feu de Cardmarket bloque les liens `Products?idProduct=`, et sa
+  recherche ignore code d'extension et numéro : **Voir les offres Cardmarket**
+  cherche le nom du produit dans son extension (« Darkrai » dans Duels au
+  sommet : trois lignes). La fiche nomme le produit, la ligne à cliquer
+  (« (GE 4) », code du jeu en ligne) et les filtres à régler. Le relevé
+  quotidien rafraîchit les codes d'extension, gardés 30 jours
   (`tests/test_pricing.py`, `tests/test_prices_bulk.py`).
 - Darkrai 4/106 (Niv.40) rattaché au produit Lv.40 : sa cote passe de
   33,40 € à 5,94 €. Le verdict « vérifié » du produit Lv.38 l'avait remplacé

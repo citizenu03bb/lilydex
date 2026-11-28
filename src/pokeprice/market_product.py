@@ -41,12 +41,11 @@ def neighbours(catalog_id):
 
 
 def set_code_from(data):
-    """Set code that Cardmarket's search understands, after the name and number.
+    """Set code as Cardmarket writes it next to the number, "(TR 20)".
 
-    Cardmarket follows the online game's codes: "Dark Blastoise TR 20" opens the
-    product, "Dark Blastoise RO 20" (the printed code) only lists results
-    (checked 28 November 2026). Promos read PR-XX online; recent sets have no
-    online code and keep the printed one.
+    Cardmarket follows the online game's codes (TR, TM, UD), not the printed
+    ones (RO, TRI, UND); its search ignores both. Promos read PR-XX online;
+    recent sets have no online code and keep the printed one.
     """
     online = (data or {}).get("tcgOnline") or ""
     code = online[3:] if online.startswith("PR-") else online

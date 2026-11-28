@@ -220,23 +220,30 @@ def binding_product(binding):
 
 
 def cardmarket_offers(
-    id_product, product_name, catalog_id, set_code=None, language="", condition="", reverse=False
+    id_product, product, catalog_id, set_code=None, language="", condition="", reverse=False
 ):
     """How to reach the product's offers, and the filters to set on its page.
 
-    Cardmarket's firewall blocks ``Products?idProduct=`` links, and a search
-    loses the page filters: the link searches the product's name, without its
-    level and attacks, with the set code and the number ("Darkrai GE 4"), and
-    the filters are given to be set by hand.
+    Cardmarket's firewall blocks ``Products?idProduct=`` links, and its search
+    ignores set codes and numbers: the link searches the product's name, without
+    level and attacks, inside its expansion ("Darkrai" in Great Encounters gives
+    three results, checked 28 November 2026). The row to pick shows the set code
+    and number, "(GE 4)"; the filters of the product page are set by hand.
     """
     if not isinstance(id_product, int):
         return None
-    base = re.sub(r"\s*\[.*$", "", product_name or "")
+    name = (product or {}).get("name") or ""
+    base = re.sub(r"\s*\[.*$", "", name)
     base = re.sub(r"\s+Lv\.?\s*(\d+|X)\b", "", base).strip()
+    query = {"searchString": base}
+    if isinstance((product or {}).get("expansion"), int):
+        query["idExpansion"] = product["expansion"]
+    number = (catalog_id or "").rpartition("-")[2] if "-" in (catalog_id or "") else ""
     return {
         "id_product": id_product,
-        "product_name": product_name or "",
-        "url": cardmarket_search_url(base, catalog_id, set_code) if base else None,
+        "product_name": name,
+        "row": f"({set_code} {number})" if set_code and number else "",
+        "url": CARDMARKET_SEARCH + urlencode(query) if base else None,
         "language": language if language in CARDMARKET_LANGUAGES else "",
         "min_condition": condition if condition in CARDMARKET_CONDITIONS else "",
         "reverse": bool(reverse),
@@ -244,13 +251,14 @@ def cardmarket_offers(
 
 
 def cardmarket_search_url(english_name, catalog_id, set_code=None):
-    """Inferred search when TCGdex gives no product: a unique match opens its page."""
+    """Inferred search when no Cardmarket product is known, by English name."""
     if not english_name or not catalog_id or "-" not in catalog_id:
         return None
     number = catalog_id.rsplit("-", 1)[1]
     # Cardmarket spells gender signs [F]/[M]; the bare name still matches.
     name = re.sub(r"[♀♂]", " ", english_name)
-    # "Darkrai GE 4" opens the product; "Darkrai 4" may list several.
+    # Cardmarket's search ignores the code and number ("Darkrai GE 4" lists 209
+    # rows, 28 November 2026); they stay as a reminder of the card to pick.
     words = " ".join(f"{name} {set_code or ''} {number}".split())
     return CARDMARKET_SEARCH + urlencode({"searchString": words})
 
@@ -878,7 +886,7 @@ class PriceService:
             album=album, only_missing=only_missing, unpriced=unpriced, limit=limit
         )
         if self.market:
-            # The card page's Cardmarket search needs the set code, cached 30 days:
+            # The card page names Cardmarket's row by its set code, cached 30 days:
             # one TCGdex call per set at most, outside the write transaction.
             for catalog_id in {r["catalog_id"].rpartition("-")[0]: r["catalog_id"] for r in rows}.values():
                 self.market.set_code(catalog_id)

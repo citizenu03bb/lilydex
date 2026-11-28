@@ -65,25 +65,22 @@ def test_normal_variant_is_stable_and_holo_variant_is_flagged():
     assert summarize(missing, foil=False)["reference_field"] == "avg30"
 
 
-def test_cardmarket_offers_search_the_product_name_and_list_the_filters():
-    offers = cardmarket_offers(
-        278357, "Duskull Lv.12 [Silhouette | Will-o'-the-wisp]", "dp7-59", "SF", "fr", "PL",
-        reverse=True,
-    )
-    # Cardmarket's firewall blocks Products?idProduct=, while "Pikachu HP 78" or
-    # "Dark Blastoise RO 20" open the product (checked 28 November 2026).
-    assert "idProduct" not in offers["url"]
+def test_cardmarket_offers_search_the_name_in_its_expansion_and_list_the_filters():
+    product = {"name": "Darkrai Lv.40 [Darkness Roar | Sleep Hole]", "expansion": 1558}
+    offers = cardmarket_offers(277906, product, "dp4-4", "GE", "fr", "PL", reverse=True)
+    # Cardmarket's firewall blocks Products?idProduct= and its search ignores
+    # "GE 4"; "Darkrai" in expansion 1558 gives three rows (28 November 2026).
+    assert "idProduct=" not in offers["url"]
     assert offers["url"] == (
-        "https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=Duskull+SF+59"
+        "https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=Darkrai&idExpansion=1558"
     )
-    assert offers["product_name"] == "Duskull Lv.12 [Silhouette | Will-o'-the-wisp]"
+    assert offers["product_name"] == product["name"] and offers["row"] == "(GE 4)"
     assert (offers["language"], offers["min_condition"], offers["reverse"]) == ("fr", "PL", True)
-    assert cardmarket_offers(277048, "Pikachu", "ex13-78", None, "zh")["url"].endswith(
-        "searchString=Pikachu+78"
-    )
-    assert cardmarket_offers(277048, "Pikachu", "ex13-78", "HP", "zh")["language"] == ""
-    assert cardmarket_offers(None, "Pikachu", "ex13-78", "HP", "fr", "NM") is None
-    assert cardmarket_offers(277048, "", "ex13-78", "HP", "fr", "NM")["url"] is None
+    plain = cardmarket_offers(277048, {"name": "Pikachu"}, "ex13-78", None, "zh")
+    assert plain["url"].endswith("searchString=Pikachu") and plain["row"] == ""
+    assert plain["language"] == ""
+    assert cardmarket_offers(None, product, "dp4-4", "GE", "fr", "NM") is None
+    assert cardmarket_offers(277906, None, "dp4-4", "GE", "fr", "NM")["url"] is None
 
 
 def test_bulk_cards_carry_no_warnings():
@@ -394,17 +391,17 @@ def test_sale_estimate_is_recorded_without_touching_the_card(client):
     assert empty.status_code == 422
 
 
-def test_product_names_read_the_list_on_disk_without_downloading(tmp_path):
-    from pokeprice.cardmarket_guide import product_names
+def test_product_index_reads_the_list_on_disk_without_downloading(tmp_path):
+    from pokeprice.cardmarket_guide import product_index
 
-    assert product_names(tmp_path) == {}
+    assert product_index(tmp_path) == {}
     (tmp_path / "products_singles_6.json").write_text(
-        json.dumps({"products": [{"idProduct": 278357, "name": "Duskull Lv.12"}]})
+        json.dumps({"products": [{"idProduct": 278357, "name": "Duskull Lv.12", "idExpansion": 1561}]})
     )
-    assert product_names(tmp_path) == {278357: "Duskull Lv.12"}
+    assert product_index(tmp_path) == {278357: {"name": "Duskull Lv.12", "expansion": 1561}}
     (tmp_path / "products_singles_6.json").write_text("pas du JSON")
     os.utime(tmp_path / "products_singles_6.json", (1, 1))
-    assert product_names(tmp_path) == {}
+    assert product_index(tmp_path) == {}
 
 
 def test_bound_product_uses_native_filters_and_not_foil():
@@ -475,7 +472,6 @@ def test_unpriced_refresh_is_a_clear_422_and_detail_offers_an_inferred_search(cl
 
 
 def test_inferred_cardmarket_search_uses_name_and_local_number():
-    # Checked on Cardmarket, 13 October 2026: a unique match opens the product.
     assert cardmarket_search_url("Nidoran ♀", "base2-57").endswith(
         "searchString=Nidoran+57"
     )
