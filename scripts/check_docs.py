@@ -58,6 +58,7 @@ PAGES_VIVANTES = {
     "skills/pokeprice-agent-prix/SKILL.md",
     "skills/pokeprice-autonome/SKILL.md",
     "skills/pokeprice-collection/SKILL.md",
+    "skills/pokeprice-etat/SKILL.md",
     "skills/pokeprice-lots/SKILL.md",
 }
 

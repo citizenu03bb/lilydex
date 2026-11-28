@@ -80,6 +80,10 @@ Procédure et outils : `docs/AUDIT-PHOTOS.md` (`scripts/audit_photo_crops.py`,
   vente sont distincts ; le prix de référence n'est jamais décoté. Seule
   l'estimation de vente, faute d'offre au même état, part de l'état le plus
   proche avec une décote affichée (× 0,75 par cran d'état, confiance faible).
+- L'état se note carte en main, hors pochette, sur quatre points par face
+  (surface, bords, coins, centrage), après un contrôle d'authenticité sur la
+  tranche : méthode dans [l'aide à l'état](../../docs/CONDITION-ASSESSMENT.md#noter-létat-en-main),
+  séance guidée par [`pokeprice-etat`](../pokeprice-etat/SKILL.md).
 - Un prix absent reste `NULL`, jamais zéro inventé. Une correction d'identité
   ou de variante invalide le prix courant ; un nouveau relevé demande une source.
 - La photo appartient à l'exemplaire, pas seulement à l'édition. Vérifier les
