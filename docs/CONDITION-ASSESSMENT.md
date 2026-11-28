@@ -182,6 +182,37 @@ décisions humaines évitées. `agent-review-runs` liste les passages ;
 `agent-review-undo <passage> --actor <compte>` les annule, sauf les fiches
 modifiées depuis, signalées.
 
+## Noter l'état en main
+
+La méthode reprend celle d'un service de gradation professionnel : chaque
+face est examinée sur quatre points, puis l'état suit le barème de Cardmarket.
+Le guide [`pokeprice-etat`](../skills/pokeprice-etat/SKILL.md) conduit cette
+séance carte par carte.
+
+1. **Sortez la carte de sa pochette.** La pochette cache l'usure : les erreurs
+   graves mesurées par la [décision 0055](decisions/0055-etat-note-par-une-personne.md)
+   étaient toutes trop optimistes.
+2. **Vérifiez qu'elle est authentique** : regardez sa tranche sous une loupe.
+   Une carte authentique montre les couches de son carton ; si elles
+   manquent, la carte reste hors vente jusqu'à un examen.
+3. **Examinez le recto puis le verso**, sous une lampe rasante et à la loupe,
+   sur les quatre points :
+
+   | Point | Défauts à chercher |
+   |---|---|
+   | Surface | rayures, marques, traces de pression, pli ou cassure |
+   | Bords | points blancs, effilochage, bords écrasés |
+   | Coins | points blancs, coins arrondis ou effilochés |
+   | Centrage | écart des marges, de gauche à droite et de haut en bas |
+
+4. **Retenez l'état du barème** : le défaut le plus pénalisant décide, sur
+   l'une ou l'autre face, et le doute donne la note inférieure. Une gradation
+   pèse le recto pour 75 % et le verso pour 25 % ; l'état de Cardmarket, lui,
+   suit le pire défaut, verso compris.
+5. **Notez le centrage à part.** Le barème de Cardmarket ne le nomme pas ; il
+   compte en revanche pour une gradation : au-delà de 60/40, une carte ne
+   reçoit plus 9.
+
 ## Les données
 
 Chaque exemplaire peut référencer, en plus de sa photo du recto, le recto avant

@@ -34,6 +34,10 @@ par les clients agents (Pi, Codex, Antigravity) :
 - [`pokeprice-agent-prix`](skills/pokeprice-agent-prix/SKILL.md) : diagnostic
   des cartes sans prix et application des corrections catalogue préautorisées
   (`pokeprice-agent apply-correction`) ;
+- [`pokeprice-etat`](skills/pokeprice-etat/SKILL.md) : séance en main où une
+  personne vérifie l'authenticité et note l'état, carte par carte, sur quatre
+  points par face ; l'agent propose l'état du barème, la personne le retient
+  et l'inscrit ;
 - [`pokeprice-lots`](skills/pokeprice-lots/SKILL.md) : composition, rotation
   et publication de lots de doublons, par l'API agent (`pokeprice-agent lots-*`) ;
   la production des lots passe par là ; `scripts/pokeprice_lots.py --data`,
