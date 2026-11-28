@@ -90,6 +90,30 @@ Procédure et outils : `docs/AUDIT-PHOTOS.md` (`scripts/audit_photo_crops.py`,
   plancher anti-bradage ; `--record` en fait des demandes à trancher en gestion
   (garder le prix ou le relever), sans rien republier
   ([décision 0030](../../docs/decisions/0030-derogations-plancher.md)).
+- **Produit Cardmarket incorrect.** Deux numéros voisins sous un même
+  `idProduct`, ou une commune cotée comme une rare, signalent un produit
+  douteux (`src/pokeprice/market_product.py`). Le niveau et les attaques lus
+  sur la photo de l'exemplaire tranchent : comparez-les au nom du produit dans
+  `cardmarket/products_singles_6.json`, par exemple
+  `Duskull Lv.12 [Silhouette | Will-o'-the-wisp]`. L'illustration ne prouve
+  rien : Cardmarket la réutilise pour des cartes de niveaux différents.
+  1. Sur la fiche, cliquez **Produit incorrect** (`wrong`) avec un motif qui
+     cite le niveau et les attaques lus. **Produit vérifié** (`verified`)
+     exige la même preuve.
+  2. Cliquez aussitôt **Relever le prix (TCGdex)**. Le relevé cherche dans le guide le
+     produit de même extension, même nom et mêmes attaques ; une
+     correspondance unique remplace le produit. Le verdict n'efface que les
+     cotes d'origine TCGdex, et le relevé quotidien peut retenir l'ancienne
+     cote d'un marché instable ([décision 0023](../../docs/decisions/0023-cote-retenue-marche-instable.md)) :
+     n'attendez pas.
+  3. Si deux produits du guide portent le même nom et les mêmes attaques, rien
+     n'est choisi. Saisissez à la main la tendance du produit retenu comme prix
+     de référence, avec en source le guide, sa date et le numéro du produit, et
+     le motif du choix en commentaire. Un prix saisi à la main n'est plus
+     relevé automatiquement.
+  4. Une annonce en ligne garde son prix : un relevé ne change jamais un prix
+     de vitrine. Signalez les annonces concernées ; leur nouveau prix se décide
+     en gestion.
 - Exporter l'état géré avec `pokeprice-manage export html|csv|json <nouveau fichier>`.
   La commande historique `library` relit les rapports d'origine et ne reprend pas
   les nouvelles corrections de la base.

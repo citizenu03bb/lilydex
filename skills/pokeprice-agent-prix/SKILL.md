@@ -39,6 +39,7 @@ pokeprice-agent copy UUID_EXEMPLAIRE
 | Source native consultée par l’opérateur sans cotation exploitable | Le rattachement peut être utile et le prix rester inconnu. Distinguez cette preuve d’un simple champ vide. |
 | Plan disponible avec `price_issue` | Expliquez le motif fourni. `unavailable_or_not_authorized` seul ne précise pas lequel des deux cas s’applique. |
 | Observation physique ou variante incertaine | Conservez cette incertitude ; un rattachement ou un prix ne confirme ni finition ni état. |
+| Produit Cardmarket partagé avec un numéro voisin, ou cote sans rapport avec la carte | Relevez sur la photo le niveau et les attaques, puis remettez-les à l’opérateur avec l’UUID : il pose le verdict produit ([méthode](../pokeprice-collection/SKILL.md#prix-et-photos)). L’illustration seule ne départage pas deux produits. |
 
 Ne confondez pas les apostrophes droites/courbes ou un suffixe Delta omis avec
 une absence du catalogue. Le rapprochement logiciel gère ces équivalences pour

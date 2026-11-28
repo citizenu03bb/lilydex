@@ -9,6 +9,11 @@ daté la quitte, il est versé ici dans le même commit.
 
 ## 2026-11-28
 
+- Deux produits Cardmarket corrigés d'après le niveau et les attaques lus sur
+  la photo : Skelénox 59/100 (Niv.12) passe de 46,80 € à 0,20 €, Givrali
+  20/100 (Niv.46) de 30,64 € à 4,30 €. Le verdict « vérifié » du Skelénox,
+  posé sur l'illustration, était faux : la méthode rejoint le guide
+  `pokeprice-collection`.
 - Une personne note l'état ([décision 0055](decisions/0055-etat-note-par-une-personne.md)) :
   au second échantillon à l'aveugle, 6 erreurs d'état graves sur 38
   confirmations, toutes optimistes, la pochette cachant l'usure. L'agent ne
