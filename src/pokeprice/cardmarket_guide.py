@@ -33,6 +33,34 @@ MAX_AGE_SECONDS = 24 * 3600
 FIELDS = ("avg", "low", "trend", "avg1", "avg7", "avg30")
 # How many cards of a TCGdex set are read, at most, to find its expansion.
 EXPANSION_PROBES = 60
+_PRODUCTS: dict[Path, tuple[float, dict[int, dict]]] = {}
+
+
+def product_index(directory):
+    """Cardmarket products by id (name, expansion), from the list on disk; never downloads.
+
+    A card page reads it: the day's download stays with the price refresh.
+    """
+    path = Path(directory) / "products_singles_6.json"
+    try:
+        stamp = path.stat().st_mtime
+    except OSError:
+        return {}
+    cached_products = _PRODUCTS.get(path)
+    if not cached_products or cached_products[0] != stamp:
+        try:
+            products = json.loads(path.read_text()).get("products", [])
+        except (OSError, ValueError):
+            return {}
+        cached_products = (
+            stamp,
+            {
+                p["idProduct"]: {"name": p.get("name", ""), "expansion": p.get("idExpansion")}
+                for p in products
+            },
+        )
+        _PRODUCTS[path] = cached_products
+    return cached_products[1]
 
 
 def download(url):

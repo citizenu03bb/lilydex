@@ -1029,10 +1029,17 @@ Ce sont des prix demandés, pas des ventes ; frais et port restent à déduire.
 L'estimation est enregistrée dans l'historique avec les offres, sans modifier la
 carte ni son prix de référence ; la plus récente s'affiche.
 
-**Voir les offres Cardmarket** ouvre la page du produit filtrée sur la langue
-de l'exemplaire, son état ou mieux (`minCondition`) et, pour une carte Foil,
-les reverses seulement (`isReverseHolo=Y`). Les offres sont triées par prix :
-comparez celles du même état.
+**Voir les offres Cardmarket** ouvre la recherche Cardmarket sur le nom du
+produit, sans son niveau ni ses attaques, limitée à son extension : le
+pare-feu de Cardmarket bloque les liens directs vers un produit
+(`Products?idProduct=`), et sa recherche ne tient compte ni du code
+d'extension ni du numéro. La fiche nomme le produit à choisir, tel que l'écrit
+la liste des cartes de Cardmarket, et la ligne à cliquer, avec le code et le
+numéro que Cardmarket affiche (« (GE 4) », code du jeu en ligne). Réglez
+ensuite les filtres de la page : langue de l'exemplaire, son état ou mieux et,
+pour une carte Foil, Reverse. Le produit vient du fichier téléchargé par le
+relevé de prix ; sans lui, la fiche propose une recherche déduite du nom
+anglais. Les offres sont triées par prix : comparez celles du même état.
 
 ### Les totaux de la collection
 

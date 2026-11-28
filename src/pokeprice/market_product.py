@@ -15,6 +15,8 @@ from .inventory import Conflict, now
 API = "https://api.tcgdex.net/v2/en/"
 CACHE_DAYS = 30
 VERDICTS = ("wrong", "verified", "")
+# Changed when the code rule changes: older cached codes are no longer read.
+SET_CODE_KEY = "cardmarket-set-code:"
 
 
 def fetch_tcgdex(path):
@@ -39,11 +41,16 @@ def neighbours(catalog_id):
 
 
 def set_code_from(data):
-    """Code printed on Cardmarket products (GE, HS…); promos use PR-XX online."""
-    code = ((data or {}).get("abbreviation") or {}).get("official")
+    """Set code as Cardmarket writes it next to the number, "(TR 20)".
+
+    Cardmarket follows the online game's codes (TR, TM, UD), not the printed
+    ones (RO, TRI, UND); its search ignores both. Promos read PR-XX online;
+    recent sets have no online code and keep the printed one.
+    """
     online = (data or {}).get("tcgOnline") or ""
-    if not code and online.startswith("PR-"):
-        code = online[3:]
+    code = online[3:] if online.startswith("PR-") else online
+    if not code:
+        code = ((data or {}).get("abbreviation") or {}).get("official")
     return (
         code
         if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9]{1,8}", code)
@@ -70,7 +77,7 @@ def cached(db, key):
 
 def cached_set_code(db, catalog_id):
     set_id = (catalog_id or "").rpartition("-")[0]
-    return (cached(db, f"set-code:{set_id}") or {}).get("code") if set_id else None
+    return (cached(db, SET_CODE_KEY + set_id) or {}).get("code") if set_id else None
 
 
 class MarketProducts:
@@ -112,7 +119,7 @@ class MarketProducts:
         if not set_id:
             return None
         found = self._lookup(
-            f"set-code:{set_id}", f"sets/{set_id}", lambda d: {"code": set_code_from(d)}
+            SET_CODE_KEY + set_id, f"sets/{set_id}", lambda d: {"code": set_code_from(d)}
         )
         return (found or {}).get("code")
 

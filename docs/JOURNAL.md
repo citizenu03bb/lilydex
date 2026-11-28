@@ -9,6 +9,21 @@ daté la quitte, il est versé ici dans le même commit.
 
 ## 2026-11-28
 
+- Le pare-feu de Cardmarket bloque les liens `Products?idProduct=`, et sa
+  recherche ignore code d'extension et numéro : **Voir les offres Cardmarket**
+  cherche le nom du produit dans son extension (« Darkrai » dans Duels au
+  sommet : trois lignes). La fiche nomme le produit, la ligne à cliquer
+  (« (GE 4) », code du jeu en ligne) et les filtres à régler. Le relevé
+  quotidien rafraîchit les codes d'extension, gardés 30 jours
+  (`tests/test_pricing.py`, `tests/test_prices_bulk.py`).
+- Quatre autres produits Cardmarket corrigés, repérés en ouvrant chaque page
+  produit : Goupix 102/127 (deux exemplaires, 70 € → 0,13 €) et Tylton 97/127
+  (31,62 € → 0,11 €) étaient rattachés à une autre carte à trois attaques ;
+  Milobellus 70/147 (115,77 € → 1,30 €), à une page doublon ajoutée en
+  avril 2026. La cote d'en haut de la collection perd environ 287 €.
+- Darkrai 4/106 (Niv.40) rattaché au produit Lv.40 : sa cote passe de
+  33,40 € à 5,94 €. Le verdict « vérifié » du produit Lv.38 l'avait remplacé
+  une minute après un verdict « incorrect » juste.
 - Deux produits Cardmarket corrigés d'après le niveau et les attaques lus sur
   la photo : Skelénox 59/100 (Niv.12) passe de 46,80 € à 0,20 €, Givrali
   20/100 (Niv.46) de 30,64 € à 4,30 €. Le verdict « vérifié » du Skelénox,

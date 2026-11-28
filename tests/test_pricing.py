@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,9 +12,9 @@ from pokeprice import pricing
 from pokeprice.inventory import Store
 from pokeprice.pricing import (
     NoCardmarketQuote,
-    binding_market_url,
+    binding_product,
+    cardmarket_offers,
     cardmarket_search_url,
-    cardmarket_url,
     fetch_catalogue_card,
     summarize,
 )
@@ -64,16 +65,22 @@ def test_normal_variant_is_stable_and_holo_variant_is_flagged():
     assert summarize(missing, foil=False)["reference_field"] == "avg30"
 
 
-def test_cardmarket_link_filters_language_and_condition():
-    url = cardmarket_url(277048, "fr", "PL")
-    assert url.startswith("https://www.cardmarket.com/fr/Pokemon/Products?")
-    assert "idProduct=277048" in url and "language=2" in url
-    assert "minCondition=6" in url
-    assert cardmarket_url(277048, "zh", "") == (
-        "https://www.cardmarket.com/fr/Pokemon/Products?idProduct=277048"
+def test_cardmarket_offers_search_the_name_in_its_expansion_and_list_the_filters():
+    product = {"name": "Darkrai Lv.40 [Darkness Roar | Sleep Hole]", "expansion": 1558}
+    offers = cardmarket_offers(277906, product, "dp4-4", "GE", "fr", "PL", reverse=True)
+    # Cardmarket's firewall blocks Products?idProduct= and its search ignores
+    # "GE 4"; "Darkrai" in expansion 1558 gives three rows (28 November 2026).
+    assert "idProduct=" not in offers["url"]
+    assert offers["url"] == (
+        "https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=Darkrai&idExpansion=1558"
     )
-    assert cardmarket_url(None, "fr", "NM") is None
-    assert cardmarket_url(277048, "fr", "LP", foil=True).endswith("&isReverseHolo=Y")
+    assert offers["product_name"] == product["name"] and offers["row"] == "(GE 4)"
+    assert (offers["language"], offers["min_condition"], offers["reverse"]) == ("fr", "PL", True)
+    plain = cardmarket_offers(277048, {"name": "Pikachu"}, "ex13-78", None, "zh")
+    assert plain["url"].endswith("searchString=Pikachu") and plain["row"] == ""
+    assert plain["language"] == ""
+    assert cardmarket_offers(None, product, "dp4-4", "GE", "fr", "NM") is None
+    assert cardmarket_offers(277906, None, "dp4-4", "GE", "fr", "NM")["url"] is None
 
 
 def test_bulk_cards_carry_no_warnings():
@@ -104,6 +111,11 @@ def client(tmp_path):
         return card
 
     store = Store(tmp_path / "inventory")
+    # The card page names the product from Cardmarket's list on disk.
+    (store.root / "cardmarket").mkdir()
+    (store.root / "cardmarket" / "products_singles_6.json").write_text(
+        json.dumps({"products": [{"idProduct": 277048, "name": "Pikachu VMAX"}]})
+    )
     with TestClient(create_app(store.root, price_fetch=fetch)) as client:
         client.post(
             "/api/setup", json={"username": "pat", "password": "Collection-test-2026!"}
@@ -146,9 +158,10 @@ def test_refresh_records_dated_reference_snapshot_and_link(client):
     assert detail["price_snapshot"]["metrics"]["avg30"] == 140.15
     assert detail["price_snapshot"]["warnings"]
     assert detail["prices"][0]["amount_cents"] == 42997
-    assert "language=1" in detail["cardmarket_url"]
-    assert "minCondition=6" in detail["cardmarket_url"]
-    assert "isReverseHolo=Y" in detail["cardmarket_url"]
+    offers = detail["cardmarket_offers"]
+    assert offers["product_name"] == "Pikachu VMAX" and "idProduct" not in offers["url"]
+    assert detail["cardmarket_url"] == offers["url"]
+    assert (offers["language"], offers["min_condition"], offers["reverse"]) == ("en", "PL", True)
     # Same values again: no new snapshot, correction or price row.
     version = detail["version"]
     again = client.post(
@@ -378,7 +391,20 @@ def test_sale_estimate_is_recorded_without_touching_the_card(client):
     assert empty.status_code == 422
 
 
-def test_bound_market_url_uses_native_filters_and_not_foil():
+def test_product_index_reads_the_list_on_disk_without_downloading(tmp_path):
+    from pokeprice.cardmarket_guide import product_index
+
+    assert product_index(tmp_path) == {}
+    (tmp_path / "products_singles_6.json").write_text(
+        json.dumps({"products": [{"idProduct": 278357, "name": "Duskull Lv.12", "idExpansion": 1561}]})
+    )
+    assert product_index(tmp_path) == {278357: {"name": "Duskull Lv.12", "expansion": 1561}}
+    (tmp_path / "products_singles_6.json").write_text("pas du JSON")
+    os.utime(tmp_path / "products_singles_6.json", (1, 1))
+    assert product_index(tmp_path) == {}
+
+
+def test_bound_product_uses_native_filters_and_not_foil():
     binding = {
         "market": "cardmarket",
         "product_ref": "cardmarket:277048",
@@ -386,11 +412,11 @@ def test_bound_market_url_uses_native_filters_and_not_foil():
         "foil_projection": True,
         "filters": {"none": True},
     }
-    assert binding_market_url(binding).endswith("idProduct=277048")
-    assert "isReverseHolo" not in binding_market_url(binding)
+    assert binding_product(binding) == (277048, False)
     binding["filters"] = {"isReverseHolo": "Y"}
     binding["foil_projection"] = False
-    assert "isReverseHolo=Y" in binding_market_url(binding)
+    assert binding_product(binding) == (277048, True)
+    assert binding_product({**binding, "market": "tcgplayer"}) == (None, False)
 
 
 def test_refresh_many_snapshots_confirmed_cards_and_reports_failures(client):
@@ -446,7 +472,6 @@ def test_unpriced_refresh_is_a_clear_422_and_detail_offers_an_inferred_search(cl
 
 
 def test_inferred_cardmarket_search_uses_name_and_local_number():
-    # Checked on Cardmarket, 13 October 2026: a unique match opens the product.
     assert cardmarket_search_url("Nidoran ♀", "base2-57").endswith(
         "searchString=Nidoran+57"
     )
