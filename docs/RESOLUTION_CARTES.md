@@ -150,8 +150,10 @@ flowchart LR
    euros et conserve les états physiques (`variant_confirmed`,
    `condition_confirmed`) intacts.
 3. **Traitement des produits Cardmarket ambigus ou sans prix** :
-   - Si le produit est partagé entre plusieurs variantes, enregistrer le verdict
-     produit (`accepted` ou `rejected`) après vérification.
+   - Si le produit est partagé entre plusieurs cartes, enregistrer le verdict
+     produit (`verified` ou `wrong`) d'après le niveau et les attaques lus sur
+     la photo, puis relever le prix de la fiche
+     ([méthode](../skills/pokeprice-collection/SKILL.md#prix-et-photos)).
    - Si TCGdex n'a aucune cotation en euros, saisir un prix manuel sourcé
      uniquement lorsque la carte a un enjeu de vente ou d'assurance.
 
