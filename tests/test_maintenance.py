@@ -36,6 +36,7 @@ grub2-efi-aa64.aarch64            1:2.06-120.0.1.el9        ol9_baseos_latest
 
 def report(**changes):
     base = {
+        "format": maintenance.FORMAT,
         "checked_at": (NOW - timedelta(hours=1)).isoformat(),
         "errors": {},
         "security": {"advisories": 0, "by_severity": dict.fromkeys(maintenance.SEVERITIES, 0),
@@ -110,6 +111,7 @@ def test_collect_records_every_probe_and_survives_a_broken_one(tmp_path):
                                   "last_error": None}))
     data = maintenance.collect(str(status), runner=Runner(broken=("updateinfo",)),
                                clock=lambda: NOW)
+    assert data["format"] == maintenance.FORMAT
     assert data["checked_at"] == "2026-12-05T06:10:00+00:00"
     assert data["security"] is None and data["errors"] == {"security": "TimeoutExpired"}
     assert data["updates"] == 3 and data["reboot_needed"] is True
@@ -165,6 +167,9 @@ def test_plain_updates_and_thresholds_alone_stay_quiet(tmp_path):
      "Serveur : 1 vérification(s) en échec."),
     (report(backup={"result": "exit-code", "verified_at": NOW.isoformat(), "error": None}),
      "Serveur : dernière sauvegarde en échec."),
+    (report(backup={"result": "success", "verified_at": None, "error": "missing"}),
+     "Serveur : sauvegarde introuvable."),
+    (report(format=None), "Serveur : collecteur de maintenance à réinstaller (format différent)."),
 ])
 def test_missing_stale_or_broken_states_are_said(tmp_path, data, expected):
     path = tmp_path / "maintenance.json"
@@ -248,3 +253,18 @@ def test_the_collector_stays_runnable_by_the_system_python():
     source = (ROOT / "src/pokeprice/maintenance.py").read_text()
     assert "from ." not in source and "import pokeprice" not in source
     ast.parse(source, feature_version=(3, 9))
+
+
+def test_severities_agree_with_their_count(tmp_path):
+    security = {"advisories": 4, "critical": [],
+                "by_severity": {"Critical": 0, "Important": 2, "Moderate": 1, "Low": 0, "Unknown": 1}}
+    line = maintenance.server_line(written(tmp_path, report(security=security)), NOW)
+    assert line == "Serveur : 4 avis de sécurité (2 importants, 1 modéré, 1 sans niveau)."
+
+
+def test_an_alert_waits_for_a_collector_of_the_same_format(tmp_path):
+    push = Channel("webpush")
+    path = written(tmp_path, report(failed_units=["a.service"], format=None))
+    assert send_maintenance_alert(None, str(path), str(tmp_path / "alerts.json"), channels=[push],
+                                  now=NOW) == {"skipped": "format"}
+    assert push.sent == []

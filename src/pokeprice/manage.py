@@ -900,7 +900,8 @@ def send_maintenance_alert(store, report=None, state=None, channels=None, now=No
     """
     import os
 
-    from .maintenance import STALE_HOURS, alert_keys, alert_text, hours_since, now_utc, read_report
+    from .maintenance import (FORMAT, STALE_HOURS, alert_keys, alert_text, hours_since, now_utc,
+                              read_report)
     from .notifications import channels_from_env
 
     report = report or os.environ.get("POKEPRICE_MAINTENANCE_FILE") or "/var/lib/pokeprice/maintenance.json"
@@ -909,6 +910,8 @@ def send_maintenance_alert(store, report=None, state=None, channels=None, now=No
         current = read_report(report)
         if hours_since(current["checked_at"], now) > STALE_HOURS:
             return {"skipped": "stale"}
+        if current.get("format") != FORMAT:
+            return {"skipped": "format"}  # The brief asks for the root copy to be reinstalled.
     except FileNotFoundError:
         return {"skipped": "missing"}
     keys = alert_keys(current)

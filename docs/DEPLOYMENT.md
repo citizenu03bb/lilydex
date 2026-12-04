@@ -342,12 +342,13 @@ n'appelle pas l'application et écrit, par remplacement atomique,
 | `disk_percent` | Occupation de `/`, comptée comme `df`. |
 | `crypto_policy` | `update-crypto-policies --show`. |
 | `checked_at`, `errors` | Heure du relevé ; sondes en échec, les autres réponses restant en place. |
+| `format` | Version du fichier : le brief et l'alerte refusent un fichier d'un autre format. |
 
 Le brief ajoute une ligne « Serveur », en nombres seulement, quand une action
 est due : avis de sécurité, redémarrage nécessaire, service en échec,
 sauvegarde vieille de plus de 36 h ou en échec, disque plein à plus de 85 %,
-politique autre que `DEFAULT:PQ`, sonde en échec. Un fichier absent, illisible
-ou vieux de plus de 48 h est signalé. La ligne ne fait jamais échouer le brief.
+politique autre que `DEFAULT:PQ`, sonde en échec. Un fichier absent, illisible,
+vieux de plus de 48 h ou d'un autre format est signalé. La ligne ne fait jamais échouer le brief.
 Les mises à jour ordinaires, sans avis de sécurité, ne l'affichent pas.
 
 Après chaque relevé, `pokeprice-maintenance-alert.service` envoie tout de
@@ -359,7 +360,9 @@ liste inchangée : le relevé suivant réessaie.
 
 `oci-deploy.sh` copie le dépôt mais n'installe ni n'active ces unités.
 L'opérateur installe la copie du collecteur et les unités, brief compris, puis
-active le timer, à refaire quand `maintenance.py` change :
+active le timer. La copie ne suit pas `oci-deploy.sh` : réinstallez-la quand
+`maintenance.py` change. Si le format du fichier change sans elle, le brief dit
+« collecteur de maintenance à réinstaller » et l'alerte se tait jusque-là.
 
 ```bash
 sudo install -o root -g root -m 0755 /opt/pokeprice/src/pokeprice/maintenance.py /usr/local/libexec/pokeprice-maintenance && sudo cp /opt/pokeprice/deploy/pokeprice-maintenance.service /opt/pokeprice/deploy/pokeprice-maintenance.timer /opt/pokeprice/deploy/pokeprice-maintenance-alert.service /opt/pokeprice/deploy/pokeprice-brief.service /etc/systemd/system/ && sudo restorecon -v /usr/local/libexec/pokeprice-maintenance /etc/systemd/system/pokeprice* && sudo systemctl daemon-reload && sudo systemctl enable --now pokeprice-maintenance.timer && sudo systemctl start pokeprice-maintenance.service

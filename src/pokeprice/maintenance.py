@@ -13,6 +13,8 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+# The root copy is reinstalled by hand: the brief refuses a file of another format.
+FORMAT = 1
 DEFAULT_OUTPUT = "/var/lib/pokeprice/maintenance.json"
 BACKUP_STATUS = "/srv/pokeprice/inventory/backup-status.json"
 EXPECTED_POLICY = "DEFAULT:PQ"
@@ -96,7 +98,8 @@ def backup_state(status_path, systemctl=run):
 
 def collect(backup_status=BACKUP_STATUS, runner=run, clock=now_utc):
     """Every probe on its own: one failure leaves the others' answers in place."""
-    report = {"checked_at": clock().isoformat(timespec="seconds"), "errors": {}}
+    report = {"format": FORMAT, "checked_at": clock().isoformat(timespec="seconds"),
+              "errors": {}}
 
     def probe(name, function):
         try:
@@ -190,6 +193,8 @@ def server_line(path, now=None):
         return "Serveur : état de maintenance illisible."
     if age > STALE_HOURS:
         return f"Serveur : état de maintenance vieux de {int(age)} h."
+    if report.get("format") != FORMAT:
+        return "Serveur : collecteur de maintenance à réinstaller (format différent)."
     try:
         items = action_items(report, now)
     except Exception:  # noqa: BLE001
@@ -204,7 +209,12 @@ def action_items(report, now):
         counts = security["by_severity"]
         labels = {"Critical": "critique", "Important": "important", "Moderate": "modéré",
                   "Low": "faible", "Unknown": "sans niveau"}
-        detail = ", ".join(f"{counts[s]} {labels[s]}" for s in SEVERITIES if counts.get(s))
+
+        def label(severity):
+            word = labels[severity]
+            return word + "s" if counts[severity] > 1 and severity != "Unknown" else word
+
+        detail = ", ".join(f"{counts[s]} {label(s)}" for s in SEVERITIES if counts.get(s))
         items.append(f"{security['advisories']} avis de sécurité ({detail})")
         if report.get("updates"):
             items.append(f"{report['updates']} paquet(s) à mettre à jour")
@@ -220,7 +230,8 @@ def action_items(report, now):
         age = hours_since(verified, now)
         if age > BACKUP_HOURS:
             items.append(f"sauvegarde vieille de {int(age)} h")
-    if backup.get("result") not in (None, "success") or backup.get("error"):
+    # A missing status file is already "introuvable": one failure, one item.
+    if backup.get("result") not in (None, "success") or backup.get("error") not in (None, "missing"):
         items.append("dernière sauvegarde en échec")
     disk = report.get("disk_percent")
     if disk is not None and disk > DISK_PERCENT:
