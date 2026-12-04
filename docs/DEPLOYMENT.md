@@ -228,8 +228,12 @@ traitent l'éventuel reliquat.
 La commande n'initialise pas de base et n'utilise pas `Store`. SQLite est
 ouvert en lecture seule ; une référence manquante ou modifiée pendant
 l'analyse annule la suppression. Le service dispose d'un système de fichiers
-en lecture seule, avec une exception limitée au dossier du cache. Il ne lit
-aucune configuration secrète.
+en lecture seule, avec deux exceptions : le dossier du cache, et le dossier de
+la base, où SQLite crée son index partagé (`collection.sqlite3-shm`) quand
+aucun autre processus ne tient la base ouverte. Sans cette seconde exception,
+l'ouverture échoue (`unable to open database file`) dès qu'un dérivé atteint
+30 jours. La base et les photos restent en lecture seule. Il ne lit aucune
+configuration secrète.
 
 Pour mesurer et examiner le plan sans suppression :
 

@@ -16,4 +16,9 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+# SQLite ouvre la base WAL en lecture seule, mais doit creer l'index partage
+# (collection.sqlite3-shm) a cote d'elle quand aucun autre processus ne la tient
+# ouverte : le dossier de la base reste inscriptible, la base et les photos non.
+ReadWritePaths=/srv/pokeprice/inventory
+ReadOnlyPaths=-/srv/pokeprice/inventory/collection.sqlite3 -/srv/pokeprice/inventory/photos
 ReadWritePaths=-/srv/pokeprice/inventory/public-media

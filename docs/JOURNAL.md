@@ -7,6 +7,15 @@
 Une page qui décrit le fonctionnement ne porte pas de date : quand un passage
 daté la quitte, il est versé ici dans le même commit.
 
+## 2026-12-04
+
+- L'entretien du cache public échouait chaque nuit depuis le 29 novembre,
+  premier passage où un dérivé avait 30 jours : la base WAL s'ouvre en lecture
+  seule, mais SQLite doit créer `collection.sqlite3-shm` à côté d'elle, et
+  l'unité ne laissait inscriptible que `public-media/`. Le dossier de la base
+  l'est désormais, la base et les photos non
+  (`tests/test_media_cache.py`).
+
 ## 2026-11-28
 
 - Le pare-feu de Cardmarket bloque les liens `Products?idProduct=`, et sa
