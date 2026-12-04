@@ -289,6 +289,12 @@ def main():
     brief.add_argument(
         "--notify", action="store_true", help="Envoyer une notification courte (ntfy, e-mail, Web Push)"
     )
+    maintenance = actions.add_parser(
+        "maintenance-alert",
+        help="Alerter une fois par état nouveau : avis de sécurité critique ou service en échec",
+    )
+    maintenance.add_argument("--report", help="État écrit par le timer root (POKEPRICE_MAINTENANCE_FILE par défaut)")
+    maintenance.add_argument("--state", required=True, help="Fichier des alertes déjà envoyées")
     vapid = actions.add_parser(
         "vapid-keys", help="Générer la paire de clés VAPID des notifications Web Push"
     )
@@ -359,10 +365,10 @@ def main():
     exporter.add_argument("format", choices=["csv", "json", "html"])
     exporter.add_argument("output")
     args = parser.parse_args()
-    if args.action == "brief" and not any(
+    if args.action in ("brief", "maintenance-alert") and not any(
         arg == "--data" or arg.startswith("--data=") for arg in sys.argv[1:]
     ):
-        parser.error("brief exige --data explicite")
+        parser.error(f"{args.action} exige --data explicite")
     if args.action == "assistant-drafts":
         if not any(arg == "--data" or arg.startswith("--data=") for arg in sys.argv[1:]):
             parser.error("assistant-drafts exige --data explicite")
@@ -740,6 +746,8 @@ def main():
             result = NameCatalog(store).refresh(tuple(args.languages.split(",")))
         elif args.action == "brief":
             result = send_brief(store, args.since, args.notify)
+        elif args.action == "maintenance-alert":
+            result = send_maintenance_alert(store, args.report, args.state)
         elif args.action == "binder-import":
             result = binder_import(store, args)
         elif args.action == "binder-status":
@@ -836,7 +844,7 @@ def binder_import(store, args, imports=None):
     return {**binder_summary(imports.get(item["id"])), "reference": imports.report(item["id"])}
 
 
-def send_brief(store, since=None, notify=False, channels=None, origin=None):
+def send_brief(store, since=None, notify=False, channels=None, origin=None, maintenance=None):
     """The brief, printed; with ``notify``, also pushed on the alert channels."""
     import os
 
@@ -856,6 +864,14 @@ def send_brief(store, since=None, notify=False, channels=None, origin=None):
     if warning:
         title = "La purge du chat demande une vérification"
         body = f"{warning}\n{body}"
+    # The root timer's file; without the variable (a workstation), no server line.
+    maintenance = os.environ.get("POKEPRICE_MAINTENANCE_FILE") if maintenance is None else maintenance
+    if maintenance:
+        from .maintenance import server_line
+
+        line = server_line(maintenance)
+        if line:
+            body = f"{body}\n{line}"
     result = {"title": title, "text": body, "minutes": brief["minutes"],
               "waiting": len(brief["waiting"]), "done_since": brief["done_since"]}
     if notify:
@@ -873,6 +889,55 @@ def send_brief(store, since=None, notify=False, channels=None, origin=None):
                 result["errors"][channel.name] = type(error).__name__
         if not result["notified"]:
             raise RuntimeError("Brief non envoyé : " + ", ".join(result["errors"].values()))
+    return result
+
+
+def send_maintenance_alert(store, report=None, state=None, channels=None, now=None):
+    """Alert on the channels once per new Critical advisory or failed unit.
+
+    Known items are not sent again; resolved ones leave the state, so a later
+    recurrence alerts again. A stale or missing report sends nothing.
+    """
+    import os
+
+    from .maintenance import STALE_HOURS, alert_keys, alert_text, hours_since, now_utc, read_report
+    from .notifications import channels_from_env
+
+    report = report or os.environ.get("POKEPRICE_MAINTENANCE_FILE") or "/var/lib/pokeprice/maintenance.json"
+    now = now or now_utc()
+    try:
+        current = read_report(report)
+        if hours_since(current["checked_at"], now) > STALE_HOURS:
+            return {"skipped": "stale"}
+    except FileNotFoundError:
+        return {"skipped": "missing"}
+    keys = alert_keys(current)
+    state_path = Path(state)
+    try:
+        known = set(json.loads(state_path.read_text(encoding="utf-8")).get("notified", []))
+    except FileNotFoundError:
+        known = set()
+    fresh = sorted(set(keys) - known)
+    result = {"alerts": len(keys), "new": len(fresh), "notified": [], "errors": {}}
+    if fresh:
+        channels = channels_from_env(store=store) if channels is None else channels
+        if not channels:
+            raise ValueError("Aucun canal d'alerte configuré (POKEPRICE_NTFY_URL, SMTP ou VAPID).")
+        title, body = alert_text(keys)
+        origin = os.environ.get("POKEPRICE_PUBLIC_ORIGIN", "")
+        link = origin.rstrip("/") + "/gestion"
+        for channel in channels:
+            try:
+                channel.send(title, f"{body}\n{link}", link)
+                result["notified"].append(channel.name)
+            except Exception as error:  # noqa: BLE001 - one channel down never hides the other.
+                result["errors"][channel.name] = type(error).__name__
+        if not result["notified"]:
+            # State unchanged: the next check tries again.
+            raise RuntimeError("Alerte non envoyée : " + ", ".join(result["errors"].values()))
+    temporary = state_path.with_name(state_path.name + ".tmp")
+    temporary.write_text(json.dumps({"notified": keys}) + "\n", encoding="utf-8")
+    temporary.replace(state_path)
     return result
 
 

@@ -92,8 +92,10 @@ sous-domaine. Remplacez `<utilisateur>` par `opc` (Oracle Linux) ou `ubuntu`.
 1. **Préparer le système.** Fuseau `Europe/Paris`, 2 Go d'échange, Caddy,
    `uv`, Git et rsync, pare-feu local (firewalld ou iptables) ouvert sur 80 et
    443, utilisateur `pokeprice` et dossier `/srv/pokeprice`, journal système
-   conservé trois mois (il contient les adresses IP des visiteurs). Le script
-   peut être relancé sans risque.
+   conservé trois mois (il contient les adresses IP des visiteurs), politique
+   cryptographique `DEFAULT:PQ` sur Oracle Linux 9
+   ([détail](#la-politique-cryptographique)). Le script peut être relancé sans
+   risque.
 
    ```bash
    ssh <utilisateur>@<ip-serveur> 'sudo bash -s' < deploy/oci-provision.sh
@@ -187,7 +189,9 @@ Donnez aussi des chemins absolus aux fichiers.
 | `pokeprice-media-cache.service` et `.timer` | Entretien indépendant des dérivés publics, vers 4 h 30, limité au cache. |
 | `pokeprice-import.service` | Processus de fond des imports de classeur (`binder-worker`), moins prioritaire que le site : `Nice=10`, disque en `idle`, poids processeur et disque à 20. Activé par `oci-deploy.sh` ([fiche 0047](decisions/0047-import-de-classeur-sur-le-serveur.md)). |
 | `pokeprice-prices.service` et `.timer` | Cotation matinale de la collection vers 6 h 20 (`prices --from-guide`). Non activés par `oci-deploy.sh`. |
-| `pokeprice-brief.service` et `.timer` | Brief du jour de la gestion vers 7 h 30 (`brief --notify`). Non activés par `oci-deploy.sh`. |
+| `pokeprice-brief.service` et `.timer` | Brief du jour de la gestion vers 7 h 30 (`brief --notify`), avec la ligne « Serveur » quand la maintenance demande une action. Non activés par `oci-deploy.sh`. |
+| `pokeprice-maintenance.service` et `.timer` | État de maintenance du serveur, sous `root`, à 1 h 10, 7 h 10, 13 h 10 et 19 h 10 : mises à jour, redémarrage, services en échec, sauvegarde, disque, politique cryptographique, écrits dans `/var/lib/pokeprice/maintenance.json`. Non activés par `oci-deploy.sh` ([détail](#surveiller-la-maintenance-du-serveur)). |
+| `pokeprice-maintenance-alert.service` | Lancé après chaque état, sous `pokeprice` : alerte immédiate sur un avis de sécurité critique ou un service en échec, une fois par état nouveau. |
 | `pokeprice-lots-key.service` et `.timer` | Renouvellement de la clé de l'agent des lots vers 9 h 30, sous `pokeprice`, sans `ssh` (`lots-key-renew.sh` en mode local). Non activés par `oci-deploy.sh` ([AGENT_CONTROL](AGENT_CONTROL.md#renouvellement-automatique-de-la-clé-des-lots)). |
 | `pokeprice-lots-rotate.service` et `.timer` | Rotation quotidienne des lots vers 10 h (`pokeprice-agent lots-rotate --apply`), sous le compte restreint `lilydex-lots`, sans accès à la collection. Non activés par `oci-deploy.sh` ([AGENT_CONTROL](AGENT_CONTROL.md#agent-des-lots-sur-le-serveur)). |
 | `user/pokeprice-lots-key.service` et `.timer` | Unités utilisateur **du poste** : repli du renouvellement de la clé des lots par `ssh`. |
@@ -313,7 +317,82 @@ L'opérateur l'active à la main :
 sudo cp /opt/pokeprice/deploy/pokeprice-brief.service /opt/pokeprice/deploy/pokeprice-brief.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now pokeprice-brief.timer
 ```
 
-Le texte envoyé se lit avec `journalctl -u pokeprice-brief.service`.
+Le texte envoyé se lit avec `journalctl -u pokeprice-brief.service`. Quand
+la maintenance du serveur demande une action, le brief finit par une ligne
+« Serveur » ([détail](#surveiller-la-maintenance-du-serveur)).
+
+## Surveiller la maintenance du serveur
+
+`pokeprice-maintenance.timer` relève l'état du serveur quatre fois par jour,
+dont 7 h 10, avant le brief. Le service tourne sous `root` (dnf et
+`needs-restarting` l'exigent), avec le Python du système et une copie de
+`src/pokeprice/maintenance.py` installée dans
+`/usr/local/libexec/pokeprice-maintenance`, propriété de `root` : rien de
+`/opt/pokeprice`, qui appartient à `pokeprice`, ne s'exécute en `root`. Il
+n'appelle pas l'application et écrit, par remplacement atomique,
+`/var/lib/pokeprice/maintenance.json` (mode `0644`) :
+
+| Champ | Source |
+|---|---|
+| `security` | `dnf -q updateinfo list --security` : avis comptés par gravité (`Critical`, `Important`, `Moderate`, `Low`, `Unknown`), identifiants des avis critiques. |
+| `updates` | `dnf -q check-update` : paquets à mettre à jour. |
+| `reboot_needed` | `needs-restarting -r` (code de sortie 1). |
+| `failed_units` | `systemctl list-units --failed`. |
+| `backup` | Résultat de `pokeprice-backup.service` et heure de la dernière archive vérifiée (`backup-status.json`). |
+| `disk_percent` | Occupation de `/`, comptée comme `df`. |
+| `crypto_policy` | `update-crypto-policies --show`. |
+| `checked_at`, `errors` | Heure du relevé ; sondes en échec, les autres réponses restant en place. |
+
+Le brief ajoute une ligne « Serveur », en nombres seulement, quand une action
+est due : avis de sécurité, redémarrage nécessaire, service en échec,
+sauvegarde vieille de plus de 36 h ou en échec, disque plein à plus de 85 %,
+politique autre que `DEFAULT:PQ`, sonde en échec. Un fichier absent, illisible
+ou vieux de plus de 48 h est signalé. La ligne ne fait jamais échouer le brief.
+Les mises à jour ordinaires, sans avis de sécurité, ne l'affichent pas.
+
+Après chaque relevé, `pokeprice-maintenance-alert.service` envoie tout de
+suite, sur les canaux d'alerte de la vitrine, un avis critique ou un service
+en échec. Chaque élément n'est envoyé qu'une fois : la liste des éléments
+connus est dans `/var/lib/pokeprice-alerts/maintenance.json`. Un élément
+résolu en sort, et revient en alerte s'il réapparaît. Un envoi raté laisse la
+liste inchangée : le relevé suivant réessaie.
+
+`oci-deploy.sh` copie le dépôt mais n'installe ni n'active ces unités.
+L'opérateur installe la copie du collecteur et les unités, brief compris, puis
+active le timer, à refaire quand `maintenance.py` change :
+
+```bash
+sudo install -o root -g root -m 0755 /opt/pokeprice/src/pokeprice/maintenance.py /usr/local/libexec/pokeprice-maintenance && sudo cp /opt/pokeprice/deploy/pokeprice-maintenance.service /opt/pokeprice/deploy/pokeprice-maintenance.timer /opt/pokeprice/deploy/pokeprice-maintenance-alert.service /opt/pokeprice/deploy/pokeprice-brief.service /etc/systemd/system/ && sudo restorecon -v /usr/local/libexec/pokeprice-maintenance /etc/systemd/system/pokeprice* && sudo systemctl daemon-reload && sudo systemctl enable --now pokeprice-maintenance.timer && sudo systemctl start pokeprice-maintenance.service
+```
+
+L'état se lit avec `cat /var/lib/pokeprice/maintenance.json`, les relevés
+avec `journalctl -u pokeprice-maintenance.service` et les alertes avec
+`journalctl -u pokeprice-maintenance-alert.service`.
+
+Le serveur n'applique aucune mise à jour seul et ne redémarre jamais seul :
+l'opérateur lance `sudo dnf upgrade`, puis redémarre si la ligne le demande.
+Pour appliquer automatiquement les seuls correctifs de sécurité, sans
+redémarrage, `dnf-automatic` est une option : `upgrade_type = security` et
+`apply_updates = yes` dans `/etc/dnf/automatic.conf`, puis `systemctl enable
+--now dnf-automatic.timer`. La ligne « Serveur » signale alors le redémarrage
+restant.
+
+## La politique cryptographique
+
+Sur Oracle Linux 9, `oci-provision.sh` pose la politique système
+`DEFAULT:PQ` : la politique par défaut, plus l'échange de clés
+post-quantique. SSH négocie `mlkem768x25519-sha256` ; Caddy, qui embarque sa
+propre pile TLS, négocie déjà `X25519MLKEM768`. Le module `PQ` manque à
+Oracle Linux 8, et Ubuntu n'a pas de politique système : le script n'y touche
+à rien. Une politique changée s'applique pleinement après un redémarrage.
+Pour vérifier :
+
+```bash
+update-crypto-policies --show
+ssh -v <utilisateur>@<ip-serveur> true 2>&1 | grep 'kex: algorithm'
+```
+
+Le relevé de maintenance signale une politique autre que `DEFAULT:PQ`.
 
 ## Activer les notifications Web Push
 
