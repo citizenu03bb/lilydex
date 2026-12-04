@@ -248,3 +248,42 @@ def test_read_only_wal_database_protects_recently_committed_references(tmp_path)
             for path in paths:
                 if path.exists():
                     path.chmod(0o600)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignore les droits du dossier")
+def test_closed_wal_database_needs_its_directory_writable_for_the_index(tmp_path):
+    # Production failure: no process held the base, so no -shm existed, and the
+    # sandbox left only public-media writable. SQLite cannot open it read-only.
+    root = collection(tmp_path)
+    stale = cached(root)  # The base is only read once a derivative is 30 days old.
+    with closing(sqlite3.connect(root / "collection.sqlite3")) as writer:
+        writer.execute("PRAGMA journal_mode=WAL")
+    assert not (root / "collection.sqlite3-shm").exists()
+    database = root / "collection.sqlite3"
+    database.chmod(0o444)
+    root.chmod(0o555)
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            prune_public_media(root, now=NOW)
+    finally:
+        root.chmod(0o755)
+    # A writable directory is enough: the base itself stays read-only and unchanged.
+    before = database.read_bytes()
+    assert prune_public_media(root, now=NOW)["planned"] == [{"name": stale.name, "bytes": 5}]
+    assert database.read_bytes() == before
+    database.chmod(0o600)
+
+
+def test_media_cache_unit_lets_sqlite_create_its_index_but_not_write_sources():
+    from pathlib import Path
+
+    unit = (Path(__file__).resolve().parents[1] / "deploy/pokeprice-media-cache.service").read_text()
+    lines = unit.splitlines()
+    assert "ProtectSystem=strict" in lines
+    assert "ReadWritePaths=/srv/pokeprice/inventory" in lines
+    assert "ReadWritePaths=-/srv/pokeprice/inventory/public-media" in lines
+    readonly = " ".join(line.removeprefix("ReadOnlyPaths=") for line in lines
+                        if line.startswith("ReadOnlyPaths="))
+    for name in ("collection.sqlite3", "photos", "assistant.sqlite3", "audience.sqlite3",
+                 "binder_imports.sqlite3", "backup-status.json", "thumbnails", "references"):
+        assert f"-/srv/pokeprice/inventory/{name}" in readonly.split()

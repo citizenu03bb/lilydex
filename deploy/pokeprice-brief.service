@@ -12,6 +12,8 @@ Environment=HOME=/srv/pokeprice
 Environment=XDG_CONFIG_HOME=/srv/pokeprice/.config
 # The notification channels (ntfy, e-mail) come from the application's settings.
 EnvironmentFile=/etc/pokeprice/pokeprice.env
+# Server maintenance state written by pokeprice-maintenance.timer (root).
+Environment=POKEPRICE_MAINTENANCE_FILE=/var/lib/pokeprice/maintenance.json
 ExecStart=/opt/pokeprice/.venv/bin/python -m pokeprice.manage --data /srv/pokeprice/inventory brief --notify
 UMask=0077
 Nice=10

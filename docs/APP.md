@@ -279,8 +279,10 @@ La même synthèse est servie par `GET /api/todo` (paramètre `since` facultatif
 client) sur les canaux d'alerte de la vitrine, Web Push compris
 ([variables](DEPLOYMENT.md#où-vivent-les-secrets)). Sur le serveur,
 `pokeprice-brief.timer` l'envoie chaque matin vers 7 h 30
-([déploiement](DEPLOYMENT.md#envoyer-le-brief-du-jour)). Le code est dans
-`src/pokeprice/todo.py`.
+([déploiement](DEPLOYMENT.md#envoyer-le-brief-du-jour)). Le brief envoyé
+finit par une ligne « Serveur » quand la maintenance du serveur demande une
+action ([détail](DEPLOYMENT.md#surveiller-la-maintenance-du-serveur)). Le code
+est dans `src/pokeprice/todo.py` et `src/pokeprice/maintenance.py`.
 
 ## L'assistant
 

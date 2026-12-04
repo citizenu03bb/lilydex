@@ -1,0 +1,25 @@
+[Unit]
+Description=Etat de maintenance du serveur pour le brief (mises a jour, redemarrage, services, sauvegarde)
+Wants=network-online.target
+After=network-online.target
+# The alert runs as pokeprice, with the notification channels, once the file is written.
+Wants=pokeprice-maintenance-alert.service
+Before=pokeprice-maintenance-alert.service
+
+[Service]
+Type=oneshot
+# Root for dnf and needs-restarting. A root-owned copy with the system Python:
+# /opt/pokeprice belongs to pokeprice, so nothing there runs as root.
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/pokeprice-maintenance --output /var/lib/pokeprice/maintenance.json
+# Collected for the pokeprice user: /var/lib/pokeprice is 0755, the file 0644.
+StateDirectory=pokeprice
+StateDirectoryMode=0755
+UMask=0022
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+# dnf writes its cache and history under /var: /usr, /boot and /etc stay read-only.
+ProtectSystem=full

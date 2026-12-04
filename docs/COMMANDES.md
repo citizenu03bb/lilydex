@@ -386,6 +386,15 @@ Brief du jour : ce que l'agent a fait, ce qui attend une décision
 | `--since` `SINCE` | Depuis cette date (AAAA-MM-JJ) ; 24 heures par défaut |
 | `--notify` | Envoyer une notification courte (ntfy, e-mail, Web Push) |
 
+### `pokeprice-manage maintenance-alert`
+
+Alerter une fois par état nouveau : avis de sécurité critique ou service en échec
+
+| Argument | Effet |
+|---|---|
+| `--report` `REPORT` | État écrit par le timer root (POKEPRICE_MAINTENANCE_FILE par défaut) |
+| `--state` `STATE` | Fichier des alertes déjà envoyées |
+
 ### `pokeprice-manage vapid-keys`
 
 Générer la paire de clés VAPID des notifications Web Push

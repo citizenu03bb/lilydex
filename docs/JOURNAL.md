@@ -7,6 +7,24 @@
 Une page qui décrit le fonctionnement ne porte pas de date : quand un passage
 daté la quitte, il est versé ici dans le même commit.
 
+## 2026-12-04
+
+- L'entretien du cache public échouait chaque nuit depuis le 29 novembre,
+  premier passage où un dérivé avait 30 jours : la base WAL s'ouvre en lecture
+  seule, mais SQLite doit créer `collection.sqlite3-shm` à côté d'elle, et
+  l'unité ne laissait inscriptible que `public-media/`. Le dossier de la base
+  l'est désormais, la base et les photos non
+  (`tests/test_media_cache.py`).
+- Le serveur passe d'Oracle Linux 9.8 à 9.9 (344 paquets), redémarre, et
+  prend la politique cryptographique `DEFAULT:PQ` : SSH négocie
+  `mlkem768x25519-sha256`. `oci-provision.sh` la pose désormais sur un
+  nouveau serveur.
+- Le brief porte une ligne « Serveur » quand la maintenance demande une
+  action (avis de sécurité, redémarrage, service en échec, sauvegarde,
+  disque, politique), relevée sous `root` par `pokeprice-maintenance.timer` ;
+  un avis critique ou un service en échec part aussitôt en alerte, une fois
+  par état (`tests/test_maintenance.py`).
+
 ## 2026-11-28
 
 - Le pare-feu de Cardmarket bloque les liens `Products?idProduct=`, et sa
