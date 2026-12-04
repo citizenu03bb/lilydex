@@ -872,6 +872,8 @@ def send_brief(store, since=None, notify=False, channels=None, origin=None, main
         line = server_line(maintenance)
         if line:
             body = f"{body}\n{line}"
+            if not brief["waiting"] and not warning:
+                title = "Le serveur demande une action"  # The title is all a phone may show.
     result = {"title": title, "text": body, "minutes": brief["minutes"],
               "waiting": len(brief["waiting"]), "done_since": brief["done_since"]}
     if notify:
@@ -914,12 +916,16 @@ def send_maintenance_alert(store, report=None, state=None, channels=None, now=No
             return {"skipped": "format"}  # The brief asks for the root copy to be reinstalled.
     except FileNotFoundError:
         return {"skipped": "missing"}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {"skipped": "unreadable"}  # The brief says so too.
     keys = alert_keys(current)
     state_path = Path(state)
     try:
         known = set(json.loads(state_path.read_text(encoding="utf-8")).get("notified", []))
     except FileNotFoundError:
         known = set()
+    except (ValueError, AttributeError, TypeError):
+        known = set()  # A damaged state alerts again rather than staying silent.
     fresh = sorted(set(keys) - known)
     result = {"alerts": len(keys), "new": len(fresh), "notified": [], "errors": {}}
     if fresh:

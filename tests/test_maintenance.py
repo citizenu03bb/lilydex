@@ -23,14 +23,12 @@ ELSA-2026-9321    Low/Sec.       vim-minimal-2:8.2.2637-23.el9_9.aarch64
 ELSA-2026-9322    Unknown/Sec.   tzdata-2026c-1.el9.noarch
 """
 
-CHECK_UPDATE = """\
+UPGRADES = """\
+NetworkManager.aarch64
+kernel-uek-modules-extra-netfilter.aarch64
+openssl.aarch64
+openssl.aarch64
 
-NetworkManager.aarch64            1:1.48.10-5.0.3.el9_9     ol9_baseos_latest
-openssl.aarch64                   1:3.5.1-4.0.1.el9_9       ol9_baseos_latest
-kernel-uek-core.aarch64           6.12.0-200.el9uek         ol9_UEKR8
-Obsoleting Packages
-grub2-efi-aa64.aarch64            1:2.06-120.0.1.el9        ol9_baseos_latest
-    grub2-efi-aa64.aarch64        1:2.06-104.0.1.el9        @System
 """
 
 
@@ -69,9 +67,9 @@ def test_security_advisories_are_counted_once_per_severity():
         "advisories": 0, "by_severity": dict.fromkeys(maintenance.SEVERITIES, 0), "critical": []}
 
 
-def test_pending_updates_skip_the_obsoletes_section():
-    assert maintenance.parse_check_update(CHECK_UPDATE) == 3
-    assert maintenance.parse_check_update("") == 0
+def test_pending_updates_count_each_package_once_whatever_its_name_length():
+    assert maintenance.parse_upgrades(UPGRADES) == 3
+    assert maintenance.parse_upgrades("") == 0
 
 
 def test_failed_units_keep_only_their_names():
@@ -83,8 +81,8 @@ def test_failed_units_keep_only_their_names():
 class Runner:
     """dnf, needs-restarting, systemctl and update-crypto-policies, scripted."""
 
-    def __init__(self, broken=()):
-        self.broken = broken
+    def __init__(self, broken=(), show=0):
+        self.broken, self.show = broken, show
 
     def __call__(self, command, timeout=600):
         name = command[0] if command[0] != "dnf" else command[2]
@@ -92,12 +90,12 @@ class Runner:
             raise subprocess.TimeoutExpired(command, timeout)
         outputs = {
             "updateinfo": (0, UPDATEINFO),
-            "check-update": (100, CHECK_UPDATE),
+            "repoquery": (0, UPGRADES),
             "needs-restarting": (1, "Reboot is required to fully utilize these updates.\n"),
             "update-crypto-policies": (0, "DEFAULT:PQ\n"),
         }
         if command[:2] == ["systemctl", "show"]:
-            returncode, stdout = 0, "exit-code\n"
+            returncode, stdout = self.show, "exit-code\n"
         elif command[0] == "systemctl":
             returncode, stdout = 0, "pokeprice-media-cache.service loaded failed failed x\n"
         else:
@@ -268,3 +266,39 @@ def test_an_alert_waits_for_a_collector_of_the_same_format(tmp_path):
     assert send_maintenance_alert(None, str(path), str(tmp_path / "alerts.json"), channels=[push],
                                   now=NOW) == {"skipped": "format"}
     assert push.sent == []
+
+
+def test_a_backup_probe_failure_is_a_check_failure_not_a_failed_backup(tmp_path):
+    status = tmp_path / "backup-status.json"
+    status.write_text(json.dumps({"local": {"verified_at": NOW.isoformat()}, "last_error": None}))
+    data = maintenance.collect(str(status), runner=Runner(show=1), clock=lambda: NOW)
+    assert data["backup"] is None and data["errors"] == {"backup": "RuntimeError"}
+    line = maintenance.server_line(written(tmp_path, report(backup=None, errors=data["errors"])), NOW)
+    assert line == "Serveur : sauvegarde introuvable, 1 vérification(s) en échec."
+
+
+def test_the_title_names_the_server_when_nothing_else_waits(shop, tmp_path):
+    _, store, _ = shop
+    path = written(tmp_path, report(reboot_needed=True,
+                                    checked_at=datetime.now(timezone.utc).isoformat()))
+    assert send_brief(store, maintenance=str(path))["title"] == "Le serveur demande une action"
+    quiet = written(tmp_path, report(checked_at=datetime.now(timezone.utc).isoformat()))
+    assert send_brief(store, maintenance=str(quiet))["title"] == "Rien ne t’attend aujourd’hui"
+
+
+def test_the_alert_unit_never_alerts_about_itself(tmp_path):
+    data = report(failed_units=[maintenance.ALERT_UNIT, "a.service"])
+    assert maintenance.alert_keys(data) == ["service:a.service"]
+    assert maintenance.action_items(data, NOW) == ["2 service(s) en échec"]
+
+
+def test_a_damaged_state_or_report_never_silences_alerts_for_good(tmp_path):
+    state = tmp_path / "alerts.json"
+    state.write_text("{tronqu")
+    push = Channel("webpush")
+    path = written(tmp_path, report(failed_units=["a.service"]))
+    assert send_maintenance_alert(None, str(path), str(state), channels=[push], now=NOW)["new"] == 1
+    assert json.loads(state.read_text()) == {"notified": ["service:a.service"]}
+    path.write_text(json.dumps({"format": maintenance.FORMAT}))
+    assert send_maintenance_alert(None, str(path), str(state), channels=[push],
+                                  now=NOW) == {"skipped": "unreadable"}

@@ -44,16 +44,12 @@ def parse_security(text):
     return {"advisories": len(advisories), "by_severity": counts, "critical": critical}
 
 
-def parse_check_update(text):
-    """``dnf -q check-update``: one package per ``name.arch version repo`` line."""
-    packages = set()
-    for line in text.splitlines():
-        if line.startswith("Obsoleting"):
-            break  # The obsoletes section repeats packages already listed.
-        fields = line.split()
-        if len(fields) == 3 and "." in fields[0] and not line[0].isspace():
-            packages.add(fields[0])
-    return len(packages)
+def parse_upgrades(text):
+    """``dnf -q repoquery --upgrades --qf %{name}.%{arch}``: one package per line.
+
+    Not ``check-update``, whose table wraps long names onto two lines.
+    """
+    return len({line.strip() for line in text.splitlines() if line.strip()})
 
 
 def parse_failed_units(text):
@@ -76,13 +72,13 @@ def run(command, timeout=600):
 
 
 def backup_state(status_path, systemctl=run):
+    """The backup's own result; a probe that cannot answer raises (a check failure)."""
     state = {"result": None, "verified_at": None, "error": None}
-    try:
-        shown = systemctl(["systemctl", "show", "pokeprice-backup.service",
-                           "--property=Result", "--value"], timeout=30)
-        state["result"] = shown.stdout.strip() or None
-    except Exception as error:  # noqa: BLE001 - recorded, the file is still written.
-        state["error"] = type(error).__name__
+    shown = systemctl(["systemctl", "show", "pokeprice-backup.service",
+                       "--property=Result", "--value"], timeout=30)
+    if shown.returncode != 0:
+        raise RuntimeError("systemctl show")
+    state["result"] = shown.stdout.strip() or None
     try:
         with open(status_path, encoding="utf-8") as handle:
             status = json.load(handle)
@@ -90,9 +86,9 @@ def backup_state(status_path, systemctl=run):
         if status.get("last_error"):
             state["error"] = "last_error"
     except FileNotFoundError:
-        state["error"] = state["error"] or "missing"
-    except Exception as error:  # noqa: BLE001
-        state["error"] = type(error).__name__
+        state["error"] = "missing"
+    except ValueError:
+        state["error"] = "unreadable"
     return state
 
 
@@ -115,10 +111,10 @@ def collect(backup_status=BACKUP_STATUS, runner=run, clock=now_utc):
         return parse_security(result.stdout)
 
     def updates():
-        result = runner(["dnf", "-q", "check-update"])
-        if result.returncode not in (0, 100):  # 100: updates are available.
-            raise RuntimeError("dnf check-update")
-        return parse_check_update(result.stdout)
+        result = runner(["dnf", "-q", "repoquery", "--upgrades", "--qf", "%{name}.%{arch}"])
+        if result.returncode != 0:
+            raise RuntimeError("dnf repoquery")
+        return parse_upgrades(result.stdout)
 
     def reboot():
         result = runner(["needs-restarting", "-r"], timeout=120)
@@ -231,7 +227,7 @@ def action_items(report, now):
         if age > BACKUP_HOURS:
             items.append(f"sauvegarde vieille de {int(age)} h")
     # A missing status file is already "introuvable": one failure, one item.
-    if backup.get("result") not in (None, "success") or backup.get("error") not in (None, "missing"):
+    if backup.get("result") not in (None, "success") or backup.get("error") == "last_error":
         items.append("dernière sauvegarde en échec")
     disk = report.get("disk_percent")
     if disk is not None and disk > DISK_PERCENT:
@@ -239,17 +235,25 @@ def action_items(report, now):
     policy = report.get("crypto_policy")
     if policy is not None and policy != EXPECTED_POLICY:
         items.append(f"politique crypto {policy} au lieu de {EXPECTED_POLICY}")
-    unchecked = sorted(set(report.get("errors") or {}) - {"backup"})
+    unchecked = sorted(report.get("errors") or {})
     if unchecked:
         items.append(f"{len(unchecked)} vérification(s) en échec")
     return items
 
 
+ALERT_UNIT = "pokeprice-maintenance-alert.service"
+
+
 def alert_keys(report):
-    """What deserves an immediate alert: Critical advisories and failed units."""
+    """What deserves an immediate alert: Critical advisories and failed units.
+
+    The alert's own unit is left out: its failure (channels down) would
+    otherwise become a new alert, which fails in turn. The brief still counts it.
+    """
     security = report.get("security") or {}
     return sorted(["avis:" + name for name in security.get("critical") or []]
-                  + ["service:" + name for name in report.get("failed_units") or []])
+                  + ["service:" + name for name in report.get("failed_units") or []
+                     if name != ALERT_UNIT])
 
 
 def alert_text(keys):

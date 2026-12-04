@@ -282,6 +282,8 @@ def test_media_cache_unit_lets_sqlite_create_its_index_but_not_write_sources():
     assert "ProtectSystem=strict" in lines
     assert "ReadWritePaths=/srv/pokeprice/inventory" in lines
     assert "ReadWritePaths=-/srv/pokeprice/inventory/public-media" in lines
-    readonly = next(line for line in lines if line.startswith("ReadOnlyPaths="))
-    assert "/srv/pokeprice/inventory/collection.sqlite3" in readonly
-    assert "/srv/pokeprice/inventory/photos" in readonly
+    readonly = " ".join(line.removeprefix("ReadOnlyPaths=") for line in lines
+                        if line.startswith("ReadOnlyPaths="))
+    for name in ("collection.sqlite3", "photos", "assistant.sqlite3", "audience.sqlite3",
+                 "binder_imports.sqlite3", "backup-status.json", "thumbnails", "references"):
+        assert f"-/srv/pokeprice/inventory/{name}" in readonly.split()

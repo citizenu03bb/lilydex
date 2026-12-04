@@ -236,7 +236,8 @@ en lecture seule, avec deux exceptions : le dossier du cache, et le dossier de
 la base, où SQLite crée son index partagé (`collection.sqlite3-shm`) quand
 aucun autre processus ne tient la base ouverte. Sans cette seconde exception,
 l'ouverture échoue (`unable to open database file`) dès qu'un dérivé atteint
-30 jours. La base et les photos restent en lecture seule. Il ne lit aucune
+30 jours. La base, les photos, les autres bases et dossiers de la collection
+restent en lecture seule : seuls de nouveaux fichiers peuvent y naître. Il ne lit aucune
 configuration secrète.
 
 Pour mesurer et examiner le plan sans suppression :
@@ -335,7 +336,7 @@ n'appelle pas l'application et écrit, par remplacement atomique,
 | Champ | Source |
 |---|---|
 | `security` | `dnf -q updateinfo list --security` : avis comptés par gravité (`Critical`, `Important`, `Moderate`, `Low`, `Unknown`), identifiants des avis critiques. |
-| `updates` | `dnf -q check-update` : paquets à mettre à jour. |
+| `updates` | `dnf -q repoquery --upgrades` : paquets à mettre à jour, un par ligne (le tableau de `check-update` coupe les noms longs). |
 | `reboot_needed` | `needs-restarting -r` (code de sortie 1). |
 | `failed_units` | `systemctl list-units --failed`. |
 | `backup` | Résultat de `pokeprice-backup.service` et heure de la dernière archive vérifiée (`backup-status.json`). |
@@ -349,14 +350,18 @@ est due : avis de sécurité, redémarrage nécessaire, service en échec,
 sauvegarde vieille de plus de 36 h ou en échec, disque plein à plus de 85 %,
 politique autre que `DEFAULT:PQ`, sonde en échec. Un fichier absent, illisible,
 vieux de plus de 48 h ou d'un autre format est signalé. La ligne ne fait jamais échouer le brief.
-Les mises à jour ordinaires, sans avis de sécurité, ne l'affichent pas.
+Les mises à jour ordinaires, sans avis de sécurité, ne l'affichent pas. Quand
+rien d'autre n'attend, le titre de la notification devient « Le serveur
+demande une action ».
 
 Après chaque relevé, `pokeprice-maintenance-alert.service` envoie tout de
 suite, sur les canaux d'alerte de la vitrine, un avis critique ou un service
 en échec. Chaque élément n'est envoyé qu'une fois : la liste des éléments
 connus est dans `/var/lib/pokeprice-alerts/maintenance.json`. Un élément
 résolu en sort, et revient en alerte s'il réapparaît. Un envoi raté laisse la
-liste inchangée : le relevé suivant réessaie.
+liste inchangée : le relevé suivant réessaie. L'échec du service d'alerte
+lui-même compte dans le brief, mais ne déclenche pas d'alerte, qui échouerait à
+son tour ; une liste illisible est traitée comme vide.
 
 `oci-deploy.sh` copie le dépôt mais n'installe ni n'active ces unités.
 L'opérateur installe la copie du collecteur et les unités, brief compris, puis
