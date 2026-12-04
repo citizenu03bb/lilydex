@@ -73,7 +73,7 @@ def run(command, timeout=600):
 
 def backup_state(status_path, systemctl=run):
     """The backup's own result; a probe that cannot answer raises (a check failure)."""
-    state = {"result": None, "verified_at": None, "error": None}
+    state: dict = {"result": None, "verified_at": None, "error": None}
     shown = systemctl(["systemctl", "show", "pokeprice-backup.service",
                        "--property=Result", "--value"], timeout=30)
     if shown.returncode != 0:
