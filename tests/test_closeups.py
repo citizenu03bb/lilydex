@@ -74,6 +74,11 @@ def binder(env):
     readers["finish"].result = reading(artwork="matte")
     checked(client, reverse)
     corners = imported(client, position=1, color=(10, 200, 30))
+    ver = card_of(client, corners)["version"]
+    assert client.put(
+        f"/api/copies/{corners['id']}/photo?version={ver}&side=front&out_of_sleeve=true",
+        content=picture((10, 200, 30)),
+    ).status_code == 200
     readers["finish"].result = reading()
     readers["condition"].quality = "limited"
     checked(client, corners)
@@ -279,15 +284,34 @@ def test_a_crease_told_in_hand_caps_the_condition_the_agent_writes(env):
     open_gate(client)
     open_condition(client)
     card = imported(client)
+    for side, col in (("front", (20, 120, 200)), ("back", (200, 120, 20))):
+        ver = card_of(client, card)["version"]
+        assert client.put(
+            f"/api/copies/{card['id']}/photo?version={ver}&side={side}&out_of_sleeve=true",
+            content=picture(col),
+        ).status_code == 200
+    readers["condition"].grade = "NM"
     response = client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "pli"})
     assert response.status_code == 200, response.text
     # The route starts this after the response; the readings are already there.
     checked(client, card)
     closeups.after_crease(card["id"])
     detail = card_of(client, card)
-    assert detail["condition_confirmed"] and detail["condition"] == "LP"
+    # Decision 0056: a crease caps NM to LP, which is a middle grade kept for a person.
+    assert not detail["condition_confirmed"]
     events = [e for e in detail["history"] if e["kind"] == "crease-observation"]
     assert events and "pli" in events[-1]["reason"]
+    # An extreme worn grade (PL) is still confirmed even with a crease in hand.
+    readers["condition"].grade = "PL"
+    ver = card_of(client, card)["version"]
+    assert client.put(
+        f"/api/copies/{card['id']}/photo?version={ver}&side=front&out_of_sleeve=true",
+        content=picture((30, 130, 210)),
+    ).status_code == 200
+    checked(client, card)
+    closeups.after_crease(card["id"])
+    detail = card_of(client, card)
+    assert detail["condition_confirmed"] and detail["condition"] == "PL"
     bad = client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "peut-être"})
     assert bad.status_code == 422
     assert client.post("/api/closeups/nope/crease", json={"answer": "non"}).status_code == 404

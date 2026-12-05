@@ -455,13 +455,24 @@ def register_copy_images(app, ctx: AppContext, hooks: Hooks):
         side: Literal["front", "back"] = "front",
         # A glint shot: the card tilted under a raking light, to settle a reverse (0047).
         view: Literal["", "glint"] = "",
+        # Decision 0056: mark direct single-card uploads taken out of sleeve.
+        out_of_sleeve: bool = False,
         user=Depends(editor),
     ):
         if view and side != "front":
             raise HTTPException(422, "La prise au reflet remplace la photo du recto.")
         review_after_photo(tasks, copy_id)
         data = await read_photo_body(request)
-        result = save_copy_photo(store, copy_id, data, version, side, bool(view), user["username"])
+        result = save_copy_photo(
+            store,
+            copy_id,
+            data,
+            version,
+            side,
+            bool(view),
+            user["username"],
+            out_of_sleeve=out_of_sleeve and not view,
+        )
         if view:
             # The finish is read on the new photo, after the response.
             read_after_intake(tasks, result, user)
@@ -478,7 +489,7 @@ async def read_photo_body(request):
     return bytes(data)
 
 
-def save_copy_photo(store, copy_id, data, version, side, glint, actor):
+def save_copy_photo(store, copy_id, data, version, side, glint, actor, *, out_of_sleeve=False):
     """Check, resize and store a photo of one face; a glint shot is logged as such (0047).
 
     The copy's photo route and the close-up series (0048) share this path.
@@ -526,4 +537,17 @@ def save_copy_photo(store, copy_id, data, version, side, glint, actor):
             store.event(db, copy_id, actor, GLINT_EVENT,
                         "Photo du recto prise au reflet, sous une lumière rasante",
                         {}, {"photo": name})
+    elif out_of_sleeve:
+        from ..condition_assessment import OUT_OF_SLEEVE_EVENT
+
+        with store.connect(write=True) as db:
+            store.event(
+                db,
+                copy_id,
+                actor,
+                OUT_OF_SLEEVE_EVENT,
+                "Photo hors pochette (" + ("recto" if side == "front" else "verso") + ")",
+                {},
+                {"side": side, "photo": name},
+            )
     return result

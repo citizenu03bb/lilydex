@@ -21,7 +21,12 @@ import json
 import uuid
 
 from .condition_assessment import PROTOCOL as CONDITION_PROTOCOL
-from .condition_assessment import assessment_rows, auto_condition_decision, latest_crease
+from .condition_assessment import (
+    assessment_rows,
+    auto_condition_decision,
+    latest_crease,
+    out_of_sleeve_faces,
+)
 from .edition_check import MARGIN
 from .inventory import Conflict, now
 from .verification import (
@@ -180,8 +185,10 @@ class AgentReview:
                 assessments = []
             reading = binder_reading(db, card)
             crease = latest_crease(db, copy_id)
+            out_of_sleeve = out_of_sleeve_faces(db, card)
         return {
             "crease": crease,
+            "out_of_sleeve": out_of_sleeve,
             "card": card,
             "reading": reading,
             "snapshot": snapshot,
@@ -296,7 +303,11 @@ class AgentReview:
                 decisions["variant"]["proposal"] = proposal
         if condition and not card["condition_confirmed"]:
             decisions["condition"] = auto_condition_decision(
-                card, assessment, high_value=high_value, crease=found.get("crease")
+                card,
+                assessment,
+                high_value=high_value,
+                crease=found.get("crease"),
+                out_of_sleeve=found.get("out_of_sleeve"),
             )
             if decisions["condition"]["action"] == "confirm":
                 decisions["condition"]["assessment_id"] = assessment["id"]
