@@ -7444,6 +7444,16 @@
        "title": "View",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "out_of_sleeve",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Out Of Sleeve",
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
