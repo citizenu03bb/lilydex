@@ -14,6 +14,14 @@ from test_reservations import shop  # noqa: F401 - fixture
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 12, 5, 6, 10, tzinfo=timezone.utc)
 
+def live_report(**changes):
+    """A fresh report on the real clock, for paths that read ``datetime.now``."""
+    now = datetime.now(timezone.utc)
+    return report(checked_at=now.isoformat(),
+                  backup={"result": "success", "verified_at": now.isoformat(), "error": None},
+                  **changes)
+
+
 UPDATEINFO = """\
 ELSA-2026-20114   Critical/Sec.  NetworkManager-1:1.48.10-5.0.3.el9_9.aarch64
 ELSA-2026-20114   Critical/Sec.  NetworkManager-libnm-1:1.48.10-5.0.3.el9_9.aarch64
@@ -180,8 +188,7 @@ def test_missing_stale_or_broken_states_are_said(tmp_path, data, expected):
 
 def test_the_brief_ends_with_the_server_line_only_when_configured(shop, tmp_path):
     _, store, _ = shop
-    path = written(tmp_path, report(reboot_needed=True,
-                                    checked_at=datetime.now(timezone.utc).isoformat()))
+    path = written(tmp_path, live_report(reboot_needed=True))
     assert "Serveur" not in send_brief(store, maintenance="")["text"]
     text = send_brief(store, maintenance=str(path))["text"]
     assert text.splitlines()[-1] == "Serveur : redémarrage nécessaire."
@@ -279,10 +286,9 @@ def test_a_backup_probe_failure_is_a_check_failure_not_a_failed_backup(tmp_path)
 
 def test_the_title_names_the_server_when_nothing_else_waits(shop, tmp_path):
     _, store, _ = shop
-    path = written(tmp_path, report(reboot_needed=True,
-                                    checked_at=datetime.now(timezone.utc).isoformat()))
+    path = written(tmp_path, live_report(reboot_needed=True))
     assert send_brief(store, maintenance=str(path))["title"] == "Le serveur demande une action"
-    quiet = written(tmp_path, report(checked_at=datetime.now(timezone.utc).isoformat()))
+    quiet = written(tmp_path, live_report())
     assert send_brief(store, maintenance=str(quiet))["title"] == "Rien ne t’attend aujourd’hui"
 
 
