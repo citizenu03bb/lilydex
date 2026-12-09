@@ -404,6 +404,7 @@ class Privacy:
                 or (r["status"] == "sent" and at - moment(r["expires_at"]) > CLOSED_REQUESTS)
             ]
             for request_id in closed:
+                db.execute("DELETE FROM notifications WHERE request_id=?", (request_id,))
                 db.execute("DELETE FROM request_items WHERE request_id=?", (request_id,))
                 db.execute("DELETE FROM requests WHERE id=?", (request_id,))
         self.record(erased, operation=operation, phase="done", request_ids=targets)

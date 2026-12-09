@@ -165,3 +165,18 @@ def test_request_entries_are_parsed_in_order_beside_account_entries():
 def test_malformed_request_entries_fail_closed(entry):
     with pytest.raises(ValueError):
         parse_erasures(encode([entry]))
+
+
+def test_the_nightly_purge_takes_the_notifications_of_old_closed_requests(shop):
+    admin, store, listings = shop
+    signup(store, "client@example.org")
+    activate(admin, "client@example.org")
+    me = client_of(store, "client@example.org")
+    old = ask(me, store, listings[0])
+    me.post(f"/api/me/requests/{old['id']}/cancel", json={"expected_version": 1})
+    outbox(store, old["id"])
+    with store.connect(write=True) as db:
+        db.execute("UPDATE requests SET updated_at='2000-01-01T00:00:00+00:00' WHERE id=?", (old["id"],))
+    assert Privacy(store).purge()["requests"] == 1
+    with store.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0] == 0

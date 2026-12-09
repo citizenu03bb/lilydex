@@ -284,7 +284,7 @@ def main():
     )
     forget_requests.add_argument("request_ids", nargs="+", metavar="demande",
                                  help="Identifiant d'une demande refusée, expirée, annulée ou au lot annulé")
-    forget_requests.add_argument("--reason", default="Demande de l'opérateur")
+    forget_requests.add_argument("--reason", default="Demande de l’opérateur")
     actions.add_parser(
         "purge", help="Appliquer les durées de conservation des données clients et du chat"
     )

@@ -376,7 +376,7 @@ Effacer des demandes closes de la vitrine, le compte du client gardé
 | Argument | Effet |
 |---|---|
 | `demande` | Identifiant d'une demande refusée, expirée, annulée ou au lot annulé |
-| `--reason` `REASON` | Par défaut : `Demande de l'opérateur`. |
+| `--reason` `REASON` | Par défaut : `Demande de l’opérateur`. |
 
 ### `pokeprice-manage purge`
 
