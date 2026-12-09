@@ -63,6 +63,7 @@ l'ancienne passe au statut « remplacée ».
 | [0053](0053-holo-de-face-seulement-sans-version-mate.md) | Une illustration holo vue de face ne se confirme que si le catalogue exclut la version mate | 2026-11-25 |
 | [0054](0054-modele-gemini-unique.md) | La lecture des cartes reste sur Gemini 3.8 Flash, sous un nom de modèle unique et réglable | 2026-11-25 |
 | [0055](0055-etat-note-par-une-personne.md) | Une personne note l'état, et l'agent de revue n'écrit une facette que si son propre réglage l'y autorise | 2026-11-28 |
+| [0057](0057-effacer-des-demandes-closes.md) | Des demandes closes s'effacent une à une, le compte du client gardé | 2026-12-09 |
 
 ## Écrire une fiche
 

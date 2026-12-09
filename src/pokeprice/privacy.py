@@ -4,7 +4,8 @@ The periods below are the ones announced on /a-propos: changing one means
 changing the notice too. An erased client's sold lots stay in the books, with
 their name, address and message replaced. Every erasure is logged by account
 id outside the collection folder, so that restoring an older backup can replay
-it (`restore` does so).
+it (`restore` does so). Closed requests can also be erased one by one, the
+client's account kept: those entries carry request ids and no account id.
 """
 
 import fcntl
@@ -25,6 +26,11 @@ CLOSED_REQUESTS = timedelta(days=183)
 INACTIVE_CLIENTS = timedelta(days=3 * 365)
 ERASED_CLIENT, ERASED_MESSAGE = "client effacé", "message effacé"
 JOURNAL_MARKER = "privacy-erasure-journal"
+# A journal entry that erases requests without their client's account. It has
+# no user_id on purpose: an older version of the code, which would erase the
+# whole account behind any entry, rejects the journal instead (fails closed).
+REQUEST_ERASURE = "requests"
+CLOSED_STATUSES = ("refused", "expired", "cancelled")
 
 
 def moment(value):
@@ -71,7 +77,28 @@ def parse_erasures(body):
             raise ValueError("Dernière ligne incomplète.")
         entries = [json.loads(line) for line in body.decode("utf-8").splitlines() if line.strip()]
         pending, scopes, requests, legacy = set(), {}, {}, set()
+        standalone = {}  # Ordered set of request ids erased without their account.
         for entry in entries:
+            if isinstance(entry, dict) and "kind" in entry:
+                if entry["kind"] != REQUEST_ERASURE or "user_id" in entry:
+                    raise ValueError("Type d’effacement inconnu.")
+                targets = entry.get("request_ids")
+                if (not isinstance(targets, list) or not targets
+                        or any(not isinstance(target, str) or not target for target in targets)
+                        or len(targets) != len(set(targets))):
+                    raise ValueError("Cibles d’effacement invalides.")
+                phase, operation = entry.get("phase"), entry.get("operation")
+                if phase not in ("intent", "done") or not isinstance(operation, str) or not operation:
+                    raise ValueError("Effacement de demandes sans phase ni opération.")
+                key = (operation, None)
+                if phase == "intent":
+                    pending.add(key)
+                    standalone.update(dict.fromkeys(targets))
+                elif key not in pending:
+                    raise ValueError("Fin d’effacement sans intention.")
+                else:
+                    pending.remove(key)
+                continue
             if not isinstance(entry, dict) or not isinstance(entry.get("user_id"), str) or not entry["user_id"]:
                 raise ValueError("Identité d’effacement absente.")
             phase = entry.get("phase")
@@ -105,7 +132,8 @@ def parse_erasures(body):
                     legacy.add(entry["user_id"])
         return {"body": body, "users": set(scopes), "ordered_users": list(scopes), "incomplete": len(pending),
                 "preserve_users": {user for user, preserve in scopes.items() if preserve},
-                "request_ids": requests, "explicit_users": set(scopes) - legacy}
+                "request_ids": requests, "explicit_users": set(scopes) - legacy,
+                "standalone_requests": list(standalone)}
     except (ValueError, TypeError, UnicodeError) as error:
         raise ValueError("Journal d’effacement invalide ou incomplet.") from error
 
@@ -166,6 +194,15 @@ def journal_snapshot(store):
     return body
 
 
+def closed_request(row, at):
+    """Nothing left to decide on this request, nor on a lot it led to."""
+    if row["status"] in CLOSED_STATUSES:
+        return True
+    if row["status"] == "sent":
+        return (row["expires_at"] or "") < at
+    return row["status"] in ("accepted", "partially_accepted") and row["sale_status"] == "cancelled"
+
+
 class Privacy:
     def __init__(self, store):
         self.store = store
@@ -199,6 +236,35 @@ class Privacy:
         detached = sum(row.get("unverified_requests", 0) for row in results)
         if detached:
             result["unverified_requests"] = detached
+        return result
+
+    def forget_requests(self, request_ids, reason="Demande de l’opérateur", at=None):
+        """Erase closed requests one by one; their client's account stays.
+
+        Closed means refused, expired or cancelled, a waiting request past its
+        expiry, or an accepted one whose lot was cancelled. Anything still open
+        is refused, and nothing is erased unless every id qualifies.
+        """
+        ids = list(dict.fromkeys(i.strip() for i in request_ids if i and i.strip()))
+        if not ids:
+            raise ValueError("Aucune demande à effacer.")
+        at = (at or datetime.now(timezone.utc)).isoformat()
+        with self.store.connect(write=True) as db:
+            rows = {r["id"]: r for r in db.execute(
+                "SELECT r.id,r.status,r.expires_at,s.status AS sale_status "
+                "FROM requests r LEFT JOIN sales s ON s.id=r.sale_id WHERE r.id IN ("
+                + ",".join("?" for _ in ids) + ")", ids,
+            )}
+            missing = [i for i in ids if i not in rows]
+            if missing:
+                raise KeyError("Demande introuvable : " + ", ".join(missing))
+            still_open = [i for i in ids if not closed_request(rows[i], at)]
+            if still_open:
+                raise ValueError("Demande encore ouverte : " + ", ".join(still_open))
+            operation = self.record_requests(ids, reason)
+            mark_journal(db, read_erasures(self.log)["body"])
+            result = self.erase_requests(db, ids)
+        self.record_requests(ids, reason, operation=operation, phase="done")
         return result
 
     @staticmethod
@@ -290,6 +356,8 @@ class Privacy:
             if json.loads(event["after_json"]).get("request_id") in request_ids:
                 db.execute("UPDATE events SET reason=? WHERE id=?", (scrub(event["reason"], secrets), event["id"]))
         for request_id in request_ids:
+            # The outbox holds only ids and dates, but it would outlive its request.
+            db.execute("DELETE FROM notifications WHERE request_id=?", (request_id,))
             db.execute("DELETE FROM request_items WHERE request_id=?", (request_id,))
             db.execute("DELETE FROM requests WHERE id=?", (request_id,))
         for owner_id in {row["client_id"] for row in requests}:
@@ -345,6 +413,26 @@ class Privacy:
         if not erased:
             return
         operation = operation or str(uuid.uuid4())
+        entries = []
+        for user_id, reason in erased:
+            entry = {"user_id": user_id, "reason": reason, "at": datetime.now(timezone.utc).isoformat(),
+                     "phase": phase, "operation": operation,
+                     "preserve_unverified": preserve_unverified}
+            if request_ids is not None:
+                entry["request_ids"] = list(request_ids.get(user_id, ()))
+            entries.append(entry)
+        self.append(entries)
+        return operation
+
+    def record_requests(self, request_ids, reason, *, operation=None, phase="intent"):
+        operation = operation or str(uuid.uuid4())
+        self.append([{"kind": REQUEST_ERASURE, "request_ids": list(request_ids), "reason": reason,
+                      "at": datetime.now(timezone.utc).isoformat(), "phase": phase,
+                      "operation": operation}])
+        return operation
+
+    def append(self, entries):
+        """Durably append entries, after checking the log against the base."""
         with self.store.connect() as db:
             checkpoint = journal_checkpoint(db)
         flags = os.O_RDWR | os.O_APPEND | (0 if checkpoint is not None else os.O_CREAT)
@@ -355,18 +443,12 @@ class Privacy:
             validate_checkpoint(body, checkpoint)
             parse_erasures(body)
             log.seek(0, os.SEEK_END)
-            for user_id, reason in erased:
-                entry = {"user_id": user_id, "reason": reason, "at": datetime.now(timezone.utc).isoformat(),
-                         "phase": phase, "operation": operation,
-                         "preserve_unverified": preserve_unverified}
-                if request_ids is not None:
-                    entry["request_ids"] = list(request_ids.get(user_id, ()))
+            for entry in entries:
                 log.write((json.dumps(entry, ensure_ascii=False) + "\n").encode("utf-8"))
             log.flush()
             os.fsync(log.fileno())
             # The first durable intent also needs its directory entry on disk.
             sync_directory(self.log.parent)
-        return operation
 
     def replay(self, journal=None):
         """Erase again, in a restored collection, every client erased since its backup."""
@@ -394,7 +476,11 @@ class Privacy:
                 removed = self.erase_requests(db, journal.get("request_ids", {}).get(user_id, ()))
                 if not user and removed["requests"]:
                     replayed += 1
+            # Requests erased without their account; their client stays.
+            standalone = self.erase_requests(db, journal.get("standalone_requests", ()))["requests"]
         result = {"replayed": replayed}
+        if standalone:
+            result["requests"] = standalone
         if journal["incomplete"]:
             result["incomplete"] = journal["incomplete"]
         return result

@@ -278,6 +278,13 @@ def main():
     )
     forget.add_argument("client")
     forget.add_argument("--reason", default="Demande de la personne")
+    forget_requests = actions.add_parser(
+        "forget-requests",
+        help="Effacer des demandes closes de la vitrine, le compte du client gardé",
+    )
+    forget_requests.add_argument("request_ids", nargs="+", metavar="demande",
+                                 help="Identifiant d'une demande refusée, expirée, annulée ou au lot annulé")
+    forget_requests.add_argument("--reason", default="Demande de l'opérateur")
     actions.add_parser(
         "purge", help="Appliquer les durées de conservation des données clients et du chat"
     )
@@ -651,6 +658,10 @@ def main():
                 from .assistant import Journal
 
                 result["assistant"] = Journal(store.root).purge()
+        elif args.action == "forget-requests":
+            from .privacy import Privacy
+
+            result = Privacy(store).forget_requests(args.request_ids, args.reason)
         elif args.action == "repair-prices":
             from .price_recovery import apply, candidates
 
