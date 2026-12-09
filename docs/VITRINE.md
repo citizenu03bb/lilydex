@@ -455,7 +455,8 @@ minute et par adresse :
 - **Demandes.** Dix demandes en attente au plus par client ; une demande sans
   réponse expire au bout de 7 jours, constaté à la lecture.
 - **Données des clients.** Durées de conservation appliquées chaque nuit par
-  `purge`, droits exercés dans **Mon compte**, effacement par `forget` : voir
+  `purge`, droits exercés dans **Mon compte**, effacement d'un client par
+  `forget` ou de demandes closes par `forget-requests` : voir
   [Données personnelles](RGPD.md).
 - **Preuve d'adresse.** L'activation d'un compte ne donne pas accès aux
   demandes invitées de son adresse. Le lien du vendeur reste nécessaire.

@@ -263,7 +263,11 @@ de valider la base, puis une fin d'opération. Une interruption entre ces
 Le journal conserve aussi le périmètre de l'effacement : une suppression
 personnelle peut préserver les demandes invitées dont le compte n'a jamais
 prouvé l'origine ; une ancienne intention sans ce champ garde son périmètre
-complet lors du rejeu.
+complet lors du rejeu. Un effacement de demandes seules (`forget-requests`)
+porte les identifiants des demandes et aucun identifiant de compte : le rejeu
+efface ces demandes et garde le compte. Une version du code antérieure à ce
+type d'entrée refuse le journal plutôt que d'effacer le compte entier ; ne
+revenez donc pas à une telle version une fois l'entrée écrite.
 
 `restore` exige un journal courant, par défaut celui du dossier parent de la
 destination, ou celui indiqué par `--journal <chemin>`. Un journal absent,

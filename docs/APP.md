@@ -1264,8 +1264,20 @@ coordonnées figées des demandes permettent de retrouver les anciennes
 identités, même après un changement de profil. Pour une identité invitée,
 utilisez son identifiant de client, visible dans l'API de gestion.
 
-Chaque effacement est inscrit, par identifiant de compte seulement, dans
-`erasures.jsonl` à côté du dossier de collection. `restore` rejoue ce journal
+Pour effacer seulement des demandes, le compte gardé (une personne qui le
+demande, des demandes d'essai), donnez leurs identifiants :
+
+```bash
+sudo -u pokeprice env HOME=/srv/pokeprice /opt/pokeprice/.venv/bin/python -m pokeprice.manage --data /srv/pokeprice/inventory forget-requests <demande> [<demande>…]
+```
+
+Seules les demandes closes s'effacent : refusées, expirées, annulées, ou
+acceptées dont le lot est annulé. Une seule demande encore ouverte, ou un lot
+encore en cours, et rien n'est effacé. Le lot annulé reste dans les ventes,
+sans le nom, l'e-mail ni le message du client, comme avec `forget`.
+
+Chaque effacement est inscrit, par identifiant de compte ou de demande
+seulement, dans `erasures.jsonl` à côté du dossier de collection. `restore` rejoue ce journal
 dans le dossier restauré s'il est à côté : une archive antérieure à un
 effacement ne fait pas revenir le client. Voir aussi
 [Données personnelles](RGPD.md).
