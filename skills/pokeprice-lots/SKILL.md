@@ -150,7 +150,9 @@ lot remplacé et n'est jamais exactement le même (`no_fresh_replacement`,
 remplaçant ne reprend pas suivent la règle du retrait : seules en vitrine à
 partir de 1 € au prix du jour relevé au plancher, sinon au gisement ; chaque
 remplacement liste ses `relisted` et `not_relisted`. Ces annonces unitaires ne
-comptent pas dans le quota des lots publiés. Sans `lots:publish`, la rotation
+comptent pas dans le quota des lots publiés. Une rotation remplace au plus
+deux lots ; les suivants attendent le lendemain (`skipped`, code
+`rotation_cap`), sans gravité. Sans `lots:publish`, la rotation
 signale ces lots sous `due_online` sans y toucher. Elle ne baisse jamais un
 prix.
 

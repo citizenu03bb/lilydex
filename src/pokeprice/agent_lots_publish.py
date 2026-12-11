@@ -46,6 +46,11 @@ from .lots.agent_recipe import StrictModel, safe_text
 from .lots.settings import lot_rotation_days
 from .pricing import lot_max_margin
 
+# Remplacements de lots en ligne par rotation : chacun prend quelques secondes
+# sous le verrou d'écriture. Les lots échus au-delà attendent la rotation du
+# lendemain, ce qui étale aussi leurs dates de publication.
+MAX_ONLINE_REPLACEMENTS = 2
+
 
 class PublishRequest(StrictModel):
     expected_version: int = Field(ge=1)
@@ -348,6 +353,9 @@ class LotsPublisher(LotsComposer):
     def rotate_online(self, token_hash: str, key: str, grant: Card, dry_run: bool) -> Card:
         """Les lots en ligne de l'outil plus vieux que l'âge de rotation, remplacés un par un.
 
+        Au plus ``MAX_ONLINE_REPLACEMENTS`` essais, les plus anciens d'abord ; les
+        suivants restent en ligne, signalés ``rotation_cap``.
+
         Sans ``lots:publish``, rien : ils restent signalés dans ``due_online``.
         """
         if PUBLISH not in grant["permissions"]:
@@ -370,6 +378,9 @@ class LotsPublisher(LotsComposer):
                 continue
             if stop is not None:
                 report["skipped"].append({**where, "code": stop.code})
+                continue
+            if len(report["replaced"]) + len(report["failed"]) >= MAX_ONLINE_REPLACEMENTS:
+                report["skipped"].append({**where, "code": "rotation_cap"})
                 continue
             try:
                 report["replaced"].append(self.replace(token_hash, key, entry))

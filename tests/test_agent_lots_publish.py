@@ -21,6 +21,7 @@ from test_agent_lots_compose import (
 from test_pokeprice_lots import add_copy, test_db  # noqa: F401 - fixture
 
 import pokeprice.agent_lots_compose as compose_api
+import pokeprice.agent_lots_publish as publish_api
 from pokeprice.agent import AgentService
 from pokeprice.agent_api import schema
 from pokeprice.agent_lots_publish import LotsPublisher
@@ -492,6 +493,19 @@ def test_online_rotation_goes_oldest_first_within_the_quotas(shop, monkeypatch):
     assert [r["replaced_listing_id"] for r in report["replaced"]] == [oldest_listing]
     assert report["skipped"] == [{"sale_id": newer, "listing_id": newer_listing, "code": "publish_quota"}]
     assert listing(store, newer_listing)["state"] == "online"
+
+
+def test_online_rotation_replaces_a_few_lots_per_run(shop, monkeypatch):
+    client, service, *_ = shop
+    store = service.store
+    monkeypatch.setattr(publish_api, "MAX_ONLINE_REPLACEMENTS", 1)
+    another_theme(store)
+    newer, newer_listing = online_lot(store, "Lot moins ancien", DEFAULT_ROTATION_DAYS + 2, 0)
+    oldest, oldest_listing = online_lot(store, "Lot le plus ancien", DEFAULT_ROTATION_DAYS + 5, 0)
+    report = rotate(client).json()["online_rotation"]
+    assert [r["replaced_listing_id"] for r in report["replaced"]] == [oldest_listing]
+    assert report["skipped"] == [{"sale_id": newer, "listing_id": newer_listing, "code": "rotation_cap"}]
+    assert listing(store, newer_listing)["state"] == "online" and sale(store, newer)["status"] == "draft"
 
 
 def test_a_failed_replacement_leaves_its_lot_online(shop, monkeypatch):
