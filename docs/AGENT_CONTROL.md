@@ -443,7 +443,8 @@ d’écriture, autorisation, idempotence, quotas, validations, écritures, auteu
   tente au plus deux remplacements ; les lots échus suivants restent en ligne
   jusqu’à la rotation du lendemain, listés sous `skipped` avec le code
   `rotation_cap`, ce qui étale leurs dates de publication. Une rotation à
-  blanc liste les remplacements prévus sous `online_rotation.planned`.
+  blanc applique le même plafond : elle liste les remplacements prévus sous
+  `online_rotation.planned` et les lots reportés sous `online_rotation.skipped`.
 - **Quota par accès et par jour.** 10 lots publiés (429 `publish_quota`),
   remplacements compris ; chaque remplacement compte aussi un lot créé.
 - **Débit.** `publish` relit toute la collection : il partage les six appels
