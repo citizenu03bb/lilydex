@@ -502,7 +502,11 @@ def test_online_rotation_replaces_a_few_lots_per_run(shop, monkeypatch):
     another_theme(store)
     newer, newer_listing = online_lot(store, "Lot moins ancien", DEFAULT_ROTATION_DAYS + 2, 0)
     oldest, oldest_listing = online_lot(store, "Lot le plus ancien", DEFAULT_ROTATION_DAYS + 5, 0)
+    preview = rotate(client, "dry", dry_run=True).json()["online_rotation"]
+    assert [p["listing_id"] for p in preview["planned"]] == [oldest_listing]
+    assert preview["skipped"] == [{"sale_id": newer, "listing_id": newer_listing, "code": "rotation_cap"}]
     report = rotate(client).json()["online_rotation"]
+    assert [p["listing_id"] for p in report["planned"]] == [oldest_listing]
     assert [r["replaced_listing_id"] for r in report["replaced"]] == [oldest_listing]
     assert report["skipped"] == [{"sale_id": newer, "listing_id": newer_listing, "code": "rotation_cap"}]
     assert listing(store, newer_listing)["state"] == "online" and sale(store, newer)["status"] == "draft"

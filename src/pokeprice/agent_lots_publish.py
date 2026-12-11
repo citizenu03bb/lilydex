@@ -52,6 +52,25 @@ from .pricing import lot_max_margin
 MAX_ONLINE_REPLACEMENTS = 2
 
 
+def cap_replacements(plans: list[Card]) -> tuple[list[Card], list[Card]]:
+    """Les plans gardés pour cette rotation, et les remplacements au-delà du plafond.
+
+    Un lot sans remplaçant reste dans les plans gardés : il est signalé avec sa
+    propre raison et ne compte pas dans le plafond.
+    """
+    kept: list[Card] = []
+    capped: list[Card] = []
+    attempts = 0
+    for entry in plans:
+        if entry["replacement"] is not None:
+            if attempts >= MAX_ONLINE_REPLACEMENTS:
+                capped.append(entry)
+                continue
+            attempts += 1
+        kept.append(entry)
+    return kept, capped
+
+
 class PublishRequest(StrictModel):
     expected_version: int = Field(ge=1)
     # Comme la rotation, un appel sans avis contraire ne fait qu'un essai à blanc.
@@ -366,8 +385,14 @@ class LotsPublisher(LotsComposer):
             require(grant, PUBLISH)
             engine = LotsEngine(self.store, value_ceiling_cents=lots_ceiling_cents(grant))
             plans = self.plan_online(db, engine, due_online(db, lot_rotation_days(db)))
+        plans, capped = cap_replacements(plans)
+        capped_lines = [
+            {"sale_id": e["sale_id"], "listing_id": e["listing_id"], "code": "rotation_cap"}
+            for e in capped
+        ]
         report: Card = {"planned": [self.line(p) for p in plans]}
         if dry_run:
+            report["skipped"] = capped_lines
             return {"online_rotation": report}
         report.update(replaced=[], failed=[], skipped=[])
         stop: Optional[AgentError] = None
@@ -378,9 +403,6 @@ class LotsPublisher(LotsComposer):
                 continue
             if stop is not None:
                 report["skipped"].append({**where, "code": stop.code})
-                continue
-            if len(report["replaced"]) + len(report["failed"]) >= MAX_ONLINE_REPLACEMENTS:
-                report["skipped"].append({**where, "code": "rotation_cap"})
                 continue
             try:
                 report["replaced"].append(self.replace(token_hash, key, entry))
@@ -394,6 +416,7 @@ class LotsPublisher(LotsComposer):
                     report["failed"].append({**where, "code": refused.code, "detail": str(refused)})
             except Conflict as refused:
                 report["failed"].append({**where, "code": "version_conflict", "detail": str(refused)})
+        report["skipped"].extend(capped_lines)
         return {"online_rotation": report}
 
 
