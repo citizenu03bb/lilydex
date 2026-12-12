@@ -14,6 +14,16 @@ s'ajoutent à [CONTRIBUTING.md](CONTRIBUTING.md), qui fait foi.
   [skills/pokeprice-collection/SKILL.md](skills/pokeprice-collection/SKILL.md).
 - Les essais se font sur une base temporaire ou une sauvegarde restaurée.
 
+## Deux autonomies
+
+- **Métier** (cartes, cotes, lots, publications) : l'agent agit seul, sans
+  jamais vendre sous le plancher anti-bradage
+  ([décision 0021](docs/decisions/0021-autonomie-maximale.md)).
+- **Serveur** : seulement par du code déterministe, testé et relu. L'agent
+  lit l'état, ne lance que les unités prévues par un guide, avec l'accord
+  d'une personne, et répare une panne par une PR, jamais à chaud
+  ([décision 0059](docs/decisions/0059-deux-autonomies-metier-et-serveur.md)).
+
 ## Guides et parcours métier
 
 Les guides versionnés vivent dans `skills/` et sont exposés via les liens

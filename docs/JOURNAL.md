@@ -21,6 +21,11 @@ daté la quitte, il est versé ici dans le même commit.
   laisse à l'agent que des lectures et deux unités
   ([décision 0058](decisions/0058-maintenance-du-serveur-par-l-agent.md),
   `tests/test_upgrade.py`).
+- Les unités `pokeprice-upgrade` sont installées sur le serveur ; un passage
+  hors de la nuit écrit `hors_fenetre` et ne touche à rien.
+- Les agents ont deux autonomies : maximale sur le métier, par code
+  déterministe sur le serveur
+  ([décision 0059](decisions/0059-deux-autonomies-metier-et-serveur.md)).
 
 ## 2026-12-04
 
