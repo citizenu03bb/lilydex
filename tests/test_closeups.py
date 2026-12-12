@@ -51,10 +51,10 @@ def checked(client, card):
     return card_of(client, card)
 
 
-def shoot(client, card, view, color=(90, 40, 160), version=None):
+def shoot(client, card, view, color=(90, 40, 160), version=None, series="requests"):
     version = version or card_of(client, card)["version"]
     return client.put(
-        f"/api/closeups/{card['id']}/shot?version={version}&view={view}",
+        f"/api/closeups/{card['id']}/shot?version={version}&view={view}&series={series}",
         content=picture(color), headers={"Content-Type": "image/jpeg"},
     )
 
@@ -74,6 +74,11 @@ def binder(env):
     readers["finish"].result = reading(artwork="matte")
     checked(client, reverse)
     corners = imported(client, position=1, color=(10, 200, 30))
+    ver = card_of(client, corners)["version"]
+    assert client.put(
+        f"/api/copies/{corners['id']}/photo?version={ver}&side=front&out_of_sleeve=true",
+        content=picture((10, 200, 30)),
+    ).status_code == 200
     readers["finish"].result = reading()
     readers["condition"].quality = "limited"
     checked(client, corners)
@@ -279,15 +284,34 @@ def test_a_crease_told_in_hand_caps_the_condition_the_agent_writes(env):
     open_gate(client)
     open_condition(client)
     card = imported(client)
+    for side, col in (("front", (20, 120, 200)), ("back", (200, 120, 20))):
+        ver = card_of(client, card)["version"]
+        assert client.put(
+            f"/api/copies/{card['id']}/photo?version={ver}&side={side}&out_of_sleeve=true",
+            content=picture(col),
+        ).status_code == 200
+    readers["condition"].grade = "NM"
     response = client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "pli"})
     assert response.status_code == 200, response.text
     # The route starts this after the response; the readings are already there.
     checked(client, card)
     closeups.after_crease(card["id"])
     detail = card_of(client, card)
-    assert detail["condition_confirmed"] and detail["condition"] == "LP"
+    # Decision 0056: a crease caps NM to LP, which is a middle grade kept for a person.
+    assert not detail["condition_confirmed"]
     events = [e for e in detail["history"] if e["kind"] == "crease-observation"]
     assert events and "pli" in events[-1]["reason"]
+    # An extreme worn grade (PL) is still confirmed even with a crease in hand.
+    readers["condition"].grade = "PL"
+    ver = card_of(client, card)["version"]
+    assert client.put(
+        f"/api/copies/{card['id']}/photo?version={ver}&side=front&out_of_sleeve=true",
+        content=picture((30, 130, 210)),
+    ).status_code == 200
+    checked(client, card)
+    closeups.after_crease(card["id"])
+    detail = card_of(client, card)
+    assert detail["condition_confirmed"] and detail["condition"] == "PL"
     bad = client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "peut-être"})
     assert bad.status_code == 422
     assert client.post("/api/closeups/nope/crease", json={"answer": "non"}).status_code == 404
@@ -308,3 +332,114 @@ def test_a_crease_answer_leaves_a_pending_shot_alone(env):
     assert closeups.after_crease(card["id"]) is None
     assert readers["condition"].calls == calls
     assert [p["copy_id"] for p in queue(client, copy_ids=[card["id"]])["pending"]] == [card["id"]]
+
+
+def set_copy(client, card, **columns):
+    """Set stored columns directly (a condition confirmed in hand, a price)."""
+    store = client.app.state.store
+    sets = ",".join(f"{k}=?" for k in columns)
+    with store.connect(write=True) as db:
+        db.execute(f"UPDATE copies SET {sets} WHERE id=?", (*columns.values(), card["id"]))
+
+
+def faces(client, card):
+    from pokeprice.condition_assessment import out_of_sleeve_faces
+
+    store = client.app.state.store
+    with store.connect() as db:
+        return out_of_sleeve_faces(db, store.get(db, card["id"]))
+
+
+def test_a_condition_series_takes_both_faces_out_of_sleeve_and_the_crease(env):
+    client, closeups, *_ = env
+    open_condition(client)
+    card = imported(client)
+    checked(client, card)
+    # In sleeve, the agent asks nothing for the condition (decision 0056).
+    assert queue(client, album="Test")["steps"] == []
+    result = queue(client, album="Test", series="condition")
+    assert result["series"] == "condition" and result["shots"] == 2
+    assert [[(v["view"], v["side"], v["glint"]) for v in s["views"]] for s in result["steps"]] == [
+        [("front", "front", False), ("back", "back", False)]
+    ]
+    assert "0056" in result["steps"][0]["views"][0]["reason"]
+    assert shoot(client, card, "front", series="condition").status_code == 200
+    # Until its new reading comes back, the card waits.
+    assert [p["copy_id"] for p in queue(client, album="Test", series="condition")["pending"]] == [card["id"]]
+    closeups.after_shot(card["id"])
+    assert faces(client, card) == {"front"}
+    step = queue(client, album="Test", series="condition")["steps"][0]
+    assert [v["view"] for v in step["views"]] == ["back"]
+    assert shoot(client, card, "back", series="condition").status_code == 200
+    closeups.after_shot(card["id"])
+    assert faces(client, card) == {"front", "back"}
+    # Both faces done, the crease unanswered: a step for the question alone.
+    step = queue(client, album="Test", series="condition")["steps"][0]
+    assert step["views"] == [] and step["crease"] is None
+    assert client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "non"}).status_code == 200
+    assert queue(client, album="Test", series="condition")["steps"] == []
+
+
+def test_the_creases_preset_gathers_worn_cards_and_cards_of_value(env):
+    client, closeups, *_ = env
+    worn = imported(client, position=1)
+    set_copy(client, worn, condition="PL", condition_confirmed=1)
+    valuable = imported(client, position=2, color=(200, 40, 40))
+    set_copy(client, valuable, identification_status="confirmed", reference_cents=1500)
+    imported(client, position=3, color=(40, 200, 40))  # cheap, condition not confirmed
+    fine = imported(client, position=4, color=(200, 200, 40))
+    set_copy(client, fine, condition="NM", condition_confirmed=1)
+    result = queue(client, preset="creases")
+    assert result["series"] == "condition" and result["cards"] == 2
+    assert [s["copy_id"] for s in result["steps"]] == [worn["id"], valuable["id"]]
+    # Set without a person's event, its confirmation goes with the new
+    # photo; a card started in a condition series stays all the same.
+    assert shoot(client, worn, "front", series="condition").status_code == 200
+    closeups.after_shot(worn["id"])
+    assert not card_of(client, worn)["condition_confirmed"]
+    assert [s["copy_id"] for s in queue(client, preset="creases")["steps"]] == [worn["id"], valuable["id"]]
+    # An answered card leaves the preset; the results of the series keep it.
+    client.post(f"/api/closeups/{worn['id']}/crease", json={"answer": "pli"})
+    assert [s["copy_id"] for s in queue(client, preset="creases")["steps"]] == [valuable["id"]]
+    results = client.post("/api/closeups/results", json={"preset": "creases"}).json()
+    assert [(r["copy_id"], r["shots"]) for r in results] == [(worn["id"], ["front"])]
+    assert client.post("/api/closeups/queue", json={"preset": "autre"}).status_code == 422
+    assert client.post("/api/closeups/queue", json={"album": "Test", "series": "autre"}).status_code == 422
+
+
+def confirm(client, card, grade, actor="pat"):
+    """The condition confirmed by ``actor``, as the grading screen writes it."""
+    store = client.app.state.store
+    version = card_of(client, card)["version"]
+    store.patch(card["id"], {"condition": grade, "condition_confirmed": True}, version, actor,
+                "Note en main")
+
+
+def test_a_condition_series_keeps_the_grade_a_person_confirmed(env):
+    client, closeups, *_ = env
+    kept, by_agent = imported(client, position=1), imported(client, position=2, color=(200, 40, 40))
+    confirm(client, kept, "PL")
+    confirm(client, by_agent, "PL", actor="agent:revue")
+    for card in (kept, by_agent):
+        assert shoot(client, card, "front", series="condition").status_code == 200
+        closeups.after_shot(card["id"])
+    detail = card_of(client, kept)
+    assert detail["condition_confirmed"] and detail["condition"] == "PL"
+    assert any("conservé" in e["reason"] for e in history(client, kept, "correction"))
+    assert not card_of(client, by_agent)["condition_confirmed"]
+    # Outside a condition series, a new photo unconfirms it as before.
+    assert shoot(client, kept, "corner").status_code == 200
+    assert not card_of(client, kept)["condition_confirmed"]
+
+
+def test_a_crease_told_in_hand_unconfirms_a_grade_above_lp(env):
+    client, *_ = env
+    fine, worn = imported(client, position=1), imported(client, position=2, color=(200, 40, 40))
+    confirm(client, fine, "EX")
+    confirm(client, worn, "PL")
+    for card in (fine, worn):
+        assert client.post(f"/api/closeups/{card['id']}/crease", json={"answer": "pli"}).status_code == 200
+    detail = card_of(client, fine)
+    assert not detail["condition_confirmed"] and detail["condition"] == "EX"
+    assert any("dépasse LP" in e["reason"] for e in history(client, fine, "correction"))
+    assert card_of(client, worn)["condition_confirmed"]

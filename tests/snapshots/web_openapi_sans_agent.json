@@ -1971,7 +1971,7 @@
    },
    "CloseupScope": {
     "additionalProperties": false,
-    "description": "The cards of a close-up series (0048): an import, an album or copies.",
+    "description": "The cards of a close-up series (0048): an import, an album, copies or a preset.\n\n``series=\"condition\"`` (0056): both faces out of sleeve and the crease\nquestion on every card, not only the agent's requests; ``preset=\"creases\"``\nimplies it.",
     "properties": {
      "album": {
       "default": "",
@@ -1991,6 +1991,24 @@
       "default": "",
       "maxLength": 80,
       "title": "Import Id",
+      "type": "string"
+     },
+     "preset": {
+      "default": "",
+      "enum": [
+       "",
+       "creases"
+      ],
+      "title": "Preset",
+      "type": "string"
+     },
+     "series": {
+      "default": "requests",
+      "enum": [
+       "requests",
+       "condition"
+      ],
+      "title": "Series",
       "type": "string"
      }
     },
@@ -4994,6 +5012,20 @@
        "title": "View",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "series",
+      "required": false,
+      "schema": {
+       "default": "requests",
+       "enum": [
+        "requests",
+        "condition"
+       ],
+       "title": "Series",
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -5948,6 +5980,16 @@
        ],
        "title": "View",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "out_of_sleeve",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Out Of Sleeve",
+       "type": "boolean"
       }
      }
     ],
