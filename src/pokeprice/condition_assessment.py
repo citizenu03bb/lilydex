@@ -370,6 +370,26 @@ def out_of_sleeve_faces(db, card):
     return frozenset(faces)
 
 
+def confirmed_by_person(db, copy_id):
+    """Whether the copy's condition is confirmed, and last by a person.
+
+    The confirmation is the latest event that turned ``condition_confirmed``
+    on; an agent (``agent:…``) or the system (``system:…``) is not a person.
+    """
+    row = db.execute("SELECT condition_confirmed FROM copies WHERE id=?", (copy_id,)).fetchone()
+    if not row or not row[0]:
+        return False
+    for actor, before, after in db.execute(
+        "SELECT actor,before_json,after_json FROM events WHERE copy_id=? ORDER BY id DESC",
+        (copy_id,),
+    ):
+        was = (json.loads(before or "{}") or {}).get("condition_confirmed")
+        now_ = (json.loads(after or "{}") or {}).get("condition_confirmed")
+        if now_ and not was:
+            return not actor.startswith(("agent:", "system:"))
+    return False
+
+
 def worse(a, b):
     return a if GRADES.index(a) >= GRADES.index(b) else b
 

@@ -66,6 +66,30 @@ de classeur d'une photo prise hors pochette.
       hors pochette et exploitables (`back_usable`) ; sinon `keep` ;
     - `EX`, `GD`, `LP` (y compris un `NM` plafonné à `LP` par un pli) : action
       `keep`, laissé à une personne.
+- **Série d'état hors pochette** : une carte en pochette n'appelle plus
+  aucune demande de photo, donc n'entre plus dans la série Prises de près, la
+  seule qui pose la question du pli (décision 0052). La série prend donc un
+  second mode, `series="condition"` : sur chaque carte choisie, elle demande
+  le recto et le verso hors pochette qui manquent et la question du pli, quoi
+  que demande l'agent. Une carte dont les deux faces sont déjà hors pochette
+  garde une étape sans photo, pour la seule question ; elle sort de la série
+  une fois le pli répondu.
+- **Préréglage « Plis à noter » (`preset="creases"`)** : les cartes sans
+  réponse sur le pli dont l'état est confirmé `LP`, `PL` ou `PO` (là où se
+  trouvent les plis, donc les exemples positifs) ou dont le prix atteint
+  `10 €` (là où un pli manqué coûte le plus à la vente), dans l'ordre du
+  classeur. Le prix ne trie pas la liste : un détecteur servirait les cartes
+  sous `10 €`, et les cartes de valeur restent notées par une personne. Une
+  carte commencée dans une série d'état reste dans le préréglage jusqu'à la
+  réponse sur le pli, même si sa confirmation tombe entre-temps.
+- **La note confirmée par une personne reste** : une nouvelle photo retire
+  d'ordinaire la confirmation de l'état (un import de classeur peut montrer
+  une autre carte dans la pochette). Dans une série d'état, la personne tient
+  la carte que l'écran nomme et montre : la photo du recto ou du verso garde
+  la confirmation si sa dernière pose est le fait d'une personne (ni
+  `agent:…`, ni `system:…`). Une réponse « pli » ou « enfoncement » sur un
+  état confirmé meilleur que `LP` retire la confirmation : le barème
+  n'admet aucune pliure à partir de `GD`, la note revient à une personne.
 - **Garde-fou inchangé** : la facette `condition` de `agent_review_apply` reste
   fermée en production jusqu'à ce qu'un nouvel échantillon à l'aveugle hors
   pochette recto + verso passe la porte de la décision 0051.
@@ -78,5 +102,13 @@ de classeur d'une photo prise hors pochette.
   graves (`EX`/`GD`), et chaque carte hors pochette notée à la main constitue
   un futur jeu d'entraînement propre (recto + verso + note Cardmarket) si un
   classifieur local multi-recadrages est entraîné plus tard.
+- Une même séance en main fournit l'échantillon hors pochette recto + verso
+  qu'attend la porte 0051 et des plis notés sur nos propres photos : aucun jeu
+  public ne les remplace (les plis annotés de Roboflow ne se transfèrent pas à
+  nos photos, AUC 0,53 parmi les cartes abîmées).
+- Les 300 états confirmés de la collection l'ont été par des comptes de
+  personnes : la série n'en défait aucun, sauf un pli signalé au-dessus de
+  `LP`.
 
-**Preuve.** `tests/test_agent_review.py`, `tests/test_closeups.py`.
+**Preuve.** `tests/test_agent_review.py`, `tests/test_closeups.py` (série
+d'état, préréglage « Plis à noter »).

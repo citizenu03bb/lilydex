@@ -1231,7 +1231,9 @@ class Store:
                     "photo_original",
                     "back_photo_original",
                 )
-            ):
+            ) and changes.get("condition_confirmed") is not True:
+                # A new photo unconfirms the condition, unless the caller keeps
+                # a confirmation explicitly (condition series, decision 0056).
                 after["condition_confirmed"] = False
             after["edition_id"] = self.edition(db, after)
             after["version"] = before["version"] + 1

@@ -489,10 +489,15 @@ async def read_photo_body(request):
     return bytes(data)
 
 
-def save_copy_photo(store, copy_id, data, version, side, glint, actor, *, out_of_sleeve=False):
+def save_copy_photo(
+    store, copy_id, data, version, side, glint, actor, *, out_of_sleeve=False, keep_condition=False
+):
     """Check, resize and store a photo of one face; a glint shot is logged as such (0047).
 
-    The copy's photo route and the close-up series (0048) share this path.
+    The copy's photo route and the close-up series (0048) share this path. A
+    new photo unconfirms the condition, except with ``keep_condition`` (a
+    condition series, decision 0056) when a person confirmed it: the card in
+    hand is the one they graded.
     """
     try:
         with warnings.catch_warnings():
@@ -516,19 +521,26 @@ def save_copy_photo(store, copy_id, data, version, side, glint, actor, *, out_of
         raise HTTPException(
             422, "Photo JPEG, PNG ou WebP valide requise (24 mégapixels maximum)."
         )
+    keep = False
+    if keep_condition and not glint:
+        from ..condition_assessment import confirmed_by_person
+
+        with store.connect() as db:
+            keep = confirmed_by_person(db, copy_id)
     name = store.save_photo(output.getvalue())
     result = store.patch(
         copy_id,
         {
             "photo" if side == "front" else "back_photo": name,
             "photo_original" if side == "front" else "back_photo_original": name,
-            "condition_confirmed": False,
+            "condition_confirmed": keep,
         },
         version,
         actor,
         "Ajout ou remplacement de la photo du "
         + ("recto" if side == "front" else "verso")
-        + (", prise au reflet" if glint else ""),
+        + (", prise au reflet" if glint else "")
+        + (" ; l’état confirmé en main est conservé (décision 0056)" if keep else ""),
     )
     if glint:
         from ..verification import GLINT_EVENT
