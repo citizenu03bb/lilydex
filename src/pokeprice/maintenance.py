@@ -20,6 +20,10 @@ BACKUP_STATUS = "/srv/pokeprice/inventory/backup-status.json"
 EXPECTED_POLICY = "DEFAULT:PQ"
 SEVERITIES = ("Critical", "Important", "Moderate", "Low", "Unknown")
 STALE_HOURS = 48
+# upgrade.json, written by the root night update beside this report.
+UPGRADE_FILE = "upgrade.json"
+UPGRADE_STALE_HOURS = 30  # Two passes a night: a quiet night is a missed one.
+NEWS_HOURS = 24
 BACKUP_HOURS = 36
 DISK_PERCENT = 85
 
@@ -177,6 +181,80 @@ def read_report(path):
         return json.load(handle)
 
 
+UNREADABLE = {"unreadable": True}
+
+
+def read_upgrade(report_path):
+    """The night update's state beside the report: None when absent (not
+    installed), ``UNREADABLE`` when present but damaged or of another format."""
+    path = os.path.join(os.path.dirname(os.path.abspath(report_path)), UPGRADE_FILE)
+    try:
+        state = read_report(path)
+    except FileNotFoundError:
+        return None
+    except Exception:  # noqa: BLE001
+        return UNREADABLE
+    if not isinstance(state, dict) or state.get("format") != 1 or "checked_at" not in state:
+        return UNREADABLE
+    return state
+
+
+def automated(upgrade, now):
+    """The night update ran lately and has no failure waiting for a person."""
+    try:
+        return (upgrade is not None and not upgrade.get("unreadable")
+                and not upgrade.get("failure")
+                and hours_since(upgrade["checked_at"], now) <= UPGRADE_STALE_HOURS)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def upgrade_items(upgrade, now):
+    """What the night update leaves to a person."""
+    if not upgrade:
+        return []
+    if upgrade.get("unreadable"):
+        return ["état des mises à jour automatiques illisible"]
+    failure = upgrade.get("failure")
+    if failure:
+        return [f"mise à jour automatique en échec ({failure.get('reason')})"]
+    age = hours_since(upgrade["checked_at"], now)
+    if age > UPGRADE_STALE_HOURS:
+        return [f"mises à jour automatiques arrêtées depuis {int(age)} h"]
+    outcome, reason = upgrade.get("outcome"), upgrade.get("reason")
+    items = []
+    if outcome == "bloque":
+        items.append(f"mise à jour bloquée ({reason})")
+    elif outcome == "reporte":
+        items.append(str(reason))
+    elif outcome == "redemarrage_du":
+        items.append("redémarrage du serveur à décider")
+    error = upgrade.get("last_error") or {}
+    if error.get("at") and hours_since(error["at"], now) <= NEWS_HOURS:
+        # Kept a day, whatever the next passes do.
+        items.append(f"mise à jour automatique en erreur ({error.get('reason')})")
+    return items
+
+
+def server_news(path, now=None):
+    """What the night update did in the last day, for the brief's text. Never raises."""
+    now = now or now_utc()
+    try:
+        upgrade = read_upgrade(path)
+        if not upgrade or upgrade.get("unreadable"):
+            return None
+        news = []
+        done = upgrade.get("last_upgrade") or {}
+        if done.get("at") and hours_since(done["at"], now) <= NEWS_HOURS:
+            news.append("mise à jour dnf réussie")  # What was seen, not what changed.
+        reboot = upgrade.get("last_reboot") or {}
+        if reboot.get("ok") and reboot.get("at") and hours_since(reboot["at"], now) <= NEWS_HOURS:
+            news.append("redémarré")
+        return "Serveur : " + ", ".join(news) + "." if news else None
+    except Exception:  # noqa: BLE001 - the brief always leaves.
+        return None
+
+
 def server_line(path, now=None):
     """The brief's "Serveur" line, or None when nothing needs action. Never raises."""
     now = now or now_utc()
@@ -192,16 +270,23 @@ def server_line(path, now=None):
     if report.get("format") != FORMAT:
         return "Serveur : collecteur de maintenance à réinstaller (format différent)."
     try:
-        items = action_items(report, now)
+        upgrade = read_upgrade(path)
+        items = action_items(report, now, automated(upgrade, now)) + upgrade_items(upgrade, now)
     except Exception:  # noqa: BLE001
         return "Serveur : état de maintenance illisible."
     return "Serveur : " + ", ".join(items) + "." if items else None
 
 
-def action_items(report, now):
+def action_items(report, now, automatic=False):
+    """What needs a person. With the night update at work, advisories, updates
+    and the reboot are its job; a Critical advisory stays, as it is also alerted
+    and a person decides whether to apply it before the night."""
     items = []
     security = report.get("security")
-    if security and security.get("advisories"):
+    critical = (security or {}).get("by_severity", {}).get("Critical")
+    if automatic and critical:
+        items.append(f"{critical} avis de sécurité critique(s), à appliquer avant la nuit ?")
+    elif security and security.get("advisories") and not automatic:
         counts = security["by_severity"]
         labels = {"Critical": "critique", "Important": "important", "Moderate": "modéré",
                   "Low": "faible", "Unknown": "sans niveau"}
@@ -214,7 +299,7 @@ def action_items(report, now):
         items.append(f"{security['advisories']} avis de sécurité ({detail})")
         if report.get("updates"):
             items.append(f"{report['updates']} paquet(s) à mettre à jour")
-    if report.get("reboot_needed"):
+    if report.get("reboot_needed") and not automatic:
         items.append("redémarrage nécessaire")
     if report.get("failed_units"):
         items.append(f"{len(report['failed_units'])} service(s) en échec")

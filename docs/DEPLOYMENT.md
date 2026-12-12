@@ -192,6 +192,7 @@ Donnez aussi des chemins absolus aux fichiers.
 | `pokeprice-brief.service` et `.timer` | Brief du jour de la gestion vers 7 h 30 (`brief --notify`), avec la ligne « Serveur » quand la maintenance demande une action. Non activés par `oci-deploy.sh`. |
 | `pokeprice-maintenance.service` et `.timer` | État de maintenance du serveur, sous `root`, à 1 h 10, 7 h 10, 13 h 10 et 19 h 10 : mises à jour, redémarrage, services en échec, sauvegarde, disque, politique cryptographique, écrits dans `/var/lib/pokeprice/maintenance.json`. Non activés par `oci-deploy.sh` ([détail](#surveiller-la-maintenance-du-serveur)). |
 | `pokeprice-maintenance-alert.service` | Lancé après chaque état, sous `pokeprice` : alerte immédiate sur un avis de sécurité critique ou un service en échec, une fois par état nouveau. |
+| `pokeprice-upgrade@.service` et `pokeprice-upgrade.timer` | Mise à jour et redémarrage du serveur, sous `root`, à 3 h 35 et 3 h 55 selon des règles fixes ; instances `planifie`, `maintenant`, `redemarrage` et `demarrage`. Non activés par `oci-deploy.sh` ([détail](#mettre-à-jour-le-système)). |
 | `pokeprice-lots-key.service` et `.timer` | Renouvellement de la clé de l'agent des lots vers 9 h 30, sous `pokeprice`, sans `ssh` (`lots-key-renew.sh` en mode local). Non activés par `oci-deploy.sh` ([AGENT_CONTROL](AGENT_CONTROL.md#renouvellement-automatique-de-la-clé-des-lots)). |
 | `pokeprice-lots-rotate.service` et `.timer` | Rotation quotidienne des lots vers 10 h (`pokeprice-agent lots-rotate --apply`), sous le compte restreint `lilydex-lots`, sans accès à la collection. Non activés par `oci-deploy.sh` ([AGENT_CONTROL](AGENT_CONTROL.md#agent-des-lots-sur-le-serveur)). |
 | `user/pokeprice-lots-key.service` et `.timer` | Unités utilisateur **du poste** : repli du renouvellement de la clé des lots par `ssh`. |
@@ -377,13 +378,64 @@ L'état se lit avec `cat /var/lib/pokeprice/maintenance.json`, les relevés
 avec `journalctl -u pokeprice-maintenance.service` et les alertes avec
 `journalctl -u pokeprice-maintenance-alert.service`.
 
-Le serveur n'applique aucune mise à jour seul et ne redémarre jamais seul :
-l'opérateur lance `sudo dnf upgrade`, puis redémarre si la ligne le demande.
-Pour appliquer automatiquement les seuls correctifs de sécurité, sans
-redémarrage, `dnf-automatic` est une option : `upgrade_type = security` et
-`apply_updates = yes` dans `/etc/dnf/automatic.conf`, puis `systemctl enable
---now dnf-automatic.timer`. La ligne « Serveur » signale alors le redémarrage
-restant.
+Les mises à jour, elles, s'appliquent seules : voir
+[Mettre à jour le système](#mettre-à-jour-le-système).
+
+## Mettre à jour le système
+
+`pokeprice-upgrade.timer` passe à 3 h 35 et 3 h 55, heure de Paris, et lance
+`pokeprice-upgrade@planifie.service`. Comme le relevé, le programme tourne
+sous `root` avec le Python du système, depuis une copie de
+`src/pokeprice/upgrade.py` installée dans
+`/usr/local/libexec/pokeprice-upgrade`. Ses règles
+([décision 0058](decisions/0058-maintenance-du-serveur-par-l-agent.md)) :
+
+| Étape | Règle |
+|---|---|
+| Mise à jour | Tous les paquets (`dnf -y upgrade`), entre 3 h 30 et 4 h 20. Jamais sans une sauvegarde réussie de moins de 26 heures et sans erreur enregistrée, ni avec un disque plein à 90 % ou plus, les deux relus après la recherche des paquets, ni si l'heure, relue juste avant, sort de la fenêtre. L'état est écrit avant et après la transaction, qu'aucun délai n'interrompt. |
+| Redémarrage du serveur | Quand `needs-restarting` demande un redémarrage ou liste un service à redémarrer, `pokeprice` compris. Sauvegarde, tâches du site, calme puis heure sont relus juste avant, et les tâches et l'heure encore après l'écriture de la demande : sauvegarde récente, aucune tâche du site en cours, site calme, encore dans la fenêtre. Sinon le redémarrage est reporté à la nuit suivante. |
+| Garde-fou | Un second redémarrage demandé au timer la même nuit est un échec, pas un second redémarrage ; seul le passage `redemarrage` d'une personne peut en décider un. |
+| Après le redémarrage | `pokeprice-upgrade@demarrage.service`, ou le premier passage qui le précède, attend cinq minutes au plus que `pokeprice`, l'import, Caddy et `/health` répondent. Le redémarrage est inscrit avant ce contrôle, qui reste un échec tant qu'il n'a pas abouti. Un passage encore là un quart d'heure après sa commande de redémarrage, ou dont la commande est refusée, finit en échec. |
+| Erreur | Une commande qui échoue avant toute modification fait finir le passage en erreur ; le suivant réessaie. Elle reste un jour dans la ligne « Serveur » du brief, même si le passage suivant réussit. |
+| Échec | Gardé dans `failure`, comme une transaction interrompue ou un état illisible (copié à côté, `upgrade.json.illisible-<date>`) : le timer ne fait plus rien et son unité finit en échec, que le relevé envoie en alerte. Une erreur qui laisse un doute (paquets touchés, redémarrage peut-être en cours) en est un aussi. Il survit aux redémarrages : l'instance de démarrage finit aussi en échec, et l'alerte repart. Seul un passage demandé par une personne qui finit bien, site joignable, l'efface, et remet ces unités à zéro ; un redémarrage qu'elle a demandé aussi. |
+
+Le site est calme quand aucune requête `POST` n'est arrivée depuis
+15 minutes et qu'au plus deux connexions HTTPS sont ouvertes ; le programme
+ne garde que ces deux nombres. Chaque passage écrit
+`/var/lib/pokeprice/upgrade.json`. Tant qu'un passage a eu lieu depuis moins
+de 30 heures, sans échec, la ligne « Serveur » du brief ne réclame plus les
+avis ordinaires ni le redémarrage : le brief dit ce qui a été fait. Elle
+garde un avis `Critical`, qui part aussi en alerte : une personne décide de
+l'appliquer avant la nuit. Elle signale un échec, un blocage, un report et
+sa raison, ou un timer arrêté.
+
+Une personne peut demander un passage hors des règles d'heure et de calme :
+
+```bash
+sudo systemctl start pokeprice-upgrade@maintenant.service
+sudo systemctl start pokeprice-upgrade@redemarrage.service
+```
+
+`maintenant` met à jour, jamais ne redémarre, et dit si un redémarrage est
+dû ; `redemarrage` redémarre aussi le serveur si c'est dû. Les deux
+attendent la fin d'un passage en cours, et exigent encore la sauvegarde
+récente. Si une tâche du site tourne, `redemarrage` se reporte et s'arrête
+(`reporte`) : il ne reprend pas seul, il se relance une fois la tâche finie. Un import de
+classeur en cours dans le processus d'import n'est pas vu : il reprend où il
+s'est arrêté. Un agent suit le guide
+[`pokeprice-maintenance`](../skills/pokeprice-maintenance/SKILL.md).
+`dnf-automatic` reste inactif : il appliquerait des paquets hors de ces
+règles.
+
+`oci-deploy.sh` n'installe ni n'active ces unités. Elles s'installent à la
+main, et la copie se réinstalle quand `upgrade.py` change :
+
+```bash
+sudo install -o root -g root -m 0755 /opt/pokeprice/src/pokeprice/upgrade.py /usr/local/libexec/pokeprice-upgrade && sudo cp /opt/pokeprice/deploy/pokeprice-upgrade@.service /opt/pokeprice/deploy/pokeprice-upgrade.timer /etc/systemd/system/ && sudo restorecon -v /usr/local/libexec/pokeprice-upgrade /etc/systemd/system/pokeprice-upgrade* && sudo systemctl daemon-reload && sudo systemctl enable pokeprice-upgrade@demarrage.service && sudo systemctl enable --now pokeprice-upgrade.timer
+```
+
+Un serveur arrêté n'envoie ni alerte ni brief : seul un service extérieur
+qui interroge `/health` le remarque.
 
 ## La politique cryptographique
 

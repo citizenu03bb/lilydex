@@ -64,6 +64,7 @@ l'ancienne passe au statut « remplacée ».
 | [0054](0054-modele-gemini-unique.md) | La lecture des cartes reste sur Gemini 3.8 Flash, sous un nom de modèle unique et réglable | 2026-11-25 |
 | [0055](0055-etat-note-par-une-personne.md) | Une personne note l'état, et l'agent de revue n'écrit une facette que si son propre réglage l'y autorise | 2026-11-28 |
 | [0057](0057-effacer-des-demandes-closes.md) | Des demandes closes s'effacent une à une, le compte du client gardé | 2026-12-09 |
+| [0058](0058-maintenance-du-serveur-par-l-agent.md) | Le serveur se met à jour et redémarre seul, selon des règles écrites dans le code | 2026-12-12 |
 
 ## Écrire une fiche
 

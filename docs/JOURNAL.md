@@ -7,6 +7,21 @@
 Une page qui décrit le fonctionnement ne porte pas de date : quand un passage
 daté la quitte, il est versé ici dans le même commit.
 
+## 2026-12-12
+
+- Sept paquets du serveur passent à jour (avis `ELSA-2026-111466` pour
+  OpenSSL, `ELSA-2026-113668` pour les outils du noyau), dans une unité
+  `systemd-run` qu'une coupure SSH n'interrompt pas. Le serveur redémarre
+  ensuite pour les vingt services système liés à l'ancien OpenSSL ; il
+  revient en moins d'une minute, sans service en échec.
+- `pokeprice-upgrade.timer` applique les mises à jour la nuit, selon des
+  règles fixes : sauvegarde récente, puis redémarrage s'il est demandé, au
+  plus un par nuit, site calme, contrôle au démarrage. Le brief dit ce qui a
+  été fait ; un échec part en alerte. Le guide `pokeprice-maintenance` ne
+  laisse à l'agent que des lectures et deux unités
+  ([décision 0058](decisions/0058-maintenance-du-serveur-par-l-agent.md),
+  `tests/test_upgrade.py`).
+
 ## 2026-12-04
 
 - L'entretien du cache public échouait chaque nuit depuis le 29 novembre,

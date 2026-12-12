@@ -885,6 +885,12 @@ def send_brief(store, since=None, notify=False, channels=None, origin=None, main
             body = f"{body}\n{line}"
             if not brief["waiting"] and not warning:
                 title = "Le serveur demande une action"  # The title is all a phone may show.
+        else:
+            from .maintenance import server_news
+
+            news = server_news(maintenance)  # Done by the night update: no action, no title.
+            if news:
+                body = f"{body}\n{news}"
     result = {"title": title, "text": body, "minutes": brief["minutes"],
               "waiting": len(brief["waiting"]), "done_since": brief["done_since"]}
     if notify:

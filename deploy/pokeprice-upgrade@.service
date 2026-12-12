@@ -1,0 +1,27 @@
+[Unit]
+Description=Mise a jour et redemarrage du serveur (%i)
+Wants=network-online.target
+After=network-online.target
+# At boot, the "demarrage" instance checks these once they are started.
+After=pokeprice.service pokeprice-import.service caddy.service
+
+[Service]
+Type=oneshot
+# Root for dnf, needs-restarting and reboot. A root-owned copy with the system
+# Python: /opt/pokeprice belongs to pokeprice, so nothing there runs as root.
+# The instance is the mode: planifie (timer), maintenant, redemarrage, demarrage.
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/pokeprice-upgrade %i
+# upgrade.json, beside maintenance.json, read by the brief. A failure ends
+# the unit in failure: the maintenance report alerts on it.
+StateDirectory=pokeprice
+StateDirectoryMode=0755
+UMask=0022
+# Never cut short: a killed rpm transaction is worse than a slow one. A pass
+# stuck for a day shows in the brief ("mises à jour automatiques arrêtées").
+TimeoutStartSec=infinity
+PrivateTmp=true
+# No ProtectSystem: dnf writes /usr, /etc and /boot.
+
+[Install]
+# Enabled for the "demarrage" instance only.
+WantedBy=multi-user.target

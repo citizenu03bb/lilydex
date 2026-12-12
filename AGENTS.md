@@ -41,7 +41,12 @@ par les clients agents (Pi, Codex, Antigravity) :
 - [`pokeprice-lots`](skills/pokeprice-lots/SKILL.md) : composition, rotation
   et publication de lots de doublons, par l'API agent (`pokeprice-agent lots-*`) ;
   la production des lots passe par là ; `scripts/pokeprice_lots.py --data`,
-  lancé sur le serveur, reste le repli de l'opérateur seul.
+  lancé sur le serveur, reste le repli de l'opérateur seul ;
+- [`pokeprice-maintenance`](skills/pokeprice-maintenance/SKILL.md) : suivi
+  des mises à jour, que le serveur applique seul selon des règles fixes ;
+  l'agent lit l'état, lance sur demande l'une des deux unités prévues, et
+  répare une panne par le dépôt
+  ([décision 0058](docs/decisions/0058-maintenance-du-serveur-par-l-agent.md)).
 
 Pour accélérer le traitement des cartes « À identifier », « À vérifier » et
 « À examiner », suivez le parcours décrit dans
