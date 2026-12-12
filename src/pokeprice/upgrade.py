@@ -496,7 +496,7 @@ def main(argv=None, system=None):
         except BlockingIOError:
             print("Un autre passage est en cours.")
             return 0
-        saved = {}
+        saved: dict = {}
 
         def save(state):
             write_atomic(args.state, state)
