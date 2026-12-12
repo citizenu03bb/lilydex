@@ -60,6 +60,7 @@ PAGES_VIVANTES = {
     "skills/pokeprice-collection/SKILL.md",
     "skills/pokeprice-etat/SKILL.md",
     "skills/pokeprice-lots/SKILL.md",
+    "skills/pokeprice-maintenance/SKILL.md",
 }
 
 MOIS = "janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre"

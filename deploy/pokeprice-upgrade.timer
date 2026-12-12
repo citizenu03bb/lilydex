@@ -1,0 +1,13 @@
+[Unit]
+Description=Mise a jour de nuit du serveur (3 h 35, 3 h 55)
+
+[Timer]
+# Two passes in the 03:30-04:20 window: after the 03:00 backup, before the
+# 04:30 cache upkeep. The second only acts if the first was held back.
+OnCalendar=*-*-* 03:35:00 Europe/Paris
+OnCalendar=*-*-* 03:55:00 Europe/Paris
+RandomizedDelaySec=30s
+Unit=pokeprice-upgrade@planifie.service
+
+[Install]
+WantedBy=timers.target
