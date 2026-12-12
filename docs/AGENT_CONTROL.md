@@ -439,8 +439,12 @@ d’écriture, autorisation, idempotence, quotas, validations, écritures, auteu
   exactement les mêmes cartes payantes (`no_fresh_replacement`), le lot reste
   en ligne et la réponse le liste sous `skipped`. Le prix d’un remplaçant
   n’est jamais sous le plancher du jour. Le plafond de
-  5 brouillons et les quotas valent pour chaque remplacement ; une rotation à
-  blanc liste les remplacements prévus sous `online_rotation.planned`.
+  5 brouillons et les quotas valent pour chaque remplacement. Une rotation
+  tente au plus deux remplacements ; les lots échus suivants restent en ligne
+  jusqu’à la rotation du lendemain, listés sous `skipped` avec le code
+  `rotation_cap`, ce qui étale leurs dates de publication. Une rotation à
+  blanc applique le même plafond : elle liste les remplacements prévus sous
+  `online_rotation.planned` et les lots reportés sous `online_rotation.skipped`.
 - **Quota par accès et par jour.** 10 lots publiés (429 `publish_quota`),
   remplacements compris ; chaque remplacement compte aussi un lot créé.
 - **Débit.** `publish` relit toute la collection : il partage les six appels

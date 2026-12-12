@@ -369,6 +369,15 @@ Effacer un client de la vitrine (e-mail ou identifiant)
 | `client` |  |
 | `--reason` `REASON` | Par défaut : `Demande de la personne`. |
 
+### `pokeprice-manage forget-requests`
+
+Effacer des demandes closes de la vitrine, le compte du client gardé
+
+| Argument | Effet |
+|---|---|
+| `demande` | Identifiant d'une demande refusée, expirée, annulée ou au lot annulé |
+| `--reason` `REASON` | Par défaut : `Demande de l’opérateur`. |
+
 ### `pokeprice-manage purge`
 
 Appliquer les durées de conservation des données clients et du chat

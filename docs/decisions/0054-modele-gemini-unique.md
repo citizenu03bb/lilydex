@@ -123,6 +123,16 @@ Ces résultats portent sur l’état et sur une seule collection.
 - Le jour où Google annonce une date d'arrêt pour 3.8 Flash, le changement se
   fait par la variable, après un nouveau passage au banc. Hydrogen est le
   premier candidat.
+- Sur les modèles Gemini 4, l'écriture en cache devient payante le
+  12 janvier 2027 : 1,25 fois le prix d'entrée, pour une relecture à 5 %
+  du prix pendant au moins 5 minutes (annonce de Google AI Studio du
+  11 décembre 2026). Gemini 3 et les modèles plus anciens ne changent pas.
+  Le cache reste actif par défaut et se coupe requête par requête
+  (`cacheControl.mode = "OFF"`). Les coûts d'Hydrogen ci-dessus ne comptent
+  pas ces écritures. Un passage à Gemini 4 garde le cache pour le chat et
+  l'import de classeur, où la consigne se répète d'une carte à l'autre, et
+  le coupe pour les appels isolés : lecture d'une seule carte, prompt de
+  lots.
 - Le premier banc précède la consigne `card-condition-v3`
   ([fiche 0052](0052-pli-en-main-et-bareme-cardmarket.md)). Seuls 3.8 Flash,
   DeepSeek V4.1 Flash 1017 et 3.1 Flash-Lite ont été comparés sur la v3.

@@ -46,6 +46,30 @@ from .lots.agent_recipe import StrictModel, safe_text
 from .lots.settings import lot_rotation_days
 from .pricing import lot_max_margin
 
+# Remplacements de lots en ligne par rotation : chacun prend quelques secondes
+# sous le verrou d'écriture. Les lots échus au-delà attendent la rotation du
+# lendemain, ce qui étale aussi leurs dates de publication.
+MAX_ONLINE_REPLACEMENTS = 2
+
+
+def cap_replacements(plans: list[Card]) -> tuple[list[Card], list[Card]]:
+    """Les plans gardés pour cette rotation, et les remplacements au-delà du plafond.
+
+    Un lot sans remplaçant reste dans les plans gardés : il est signalé avec sa
+    propre raison et ne compte pas dans le plafond.
+    """
+    kept: list[Card] = []
+    capped: list[Card] = []
+    attempts = 0
+    for entry in plans:
+        if entry["replacement"] is not None:
+            if attempts >= MAX_ONLINE_REPLACEMENTS:
+                capped.append(entry)
+                continue
+            attempts += 1
+        kept.append(entry)
+    return kept, capped
+
 
 class PublishRequest(StrictModel):
     expected_version: int = Field(ge=1)
@@ -348,6 +372,9 @@ class LotsPublisher(LotsComposer):
     def rotate_online(self, token_hash: str, key: str, grant: Card, dry_run: bool) -> Card:
         """Les lots en ligne de l'outil plus vieux que l'âge de rotation, remplacés un par un.
 
+        Au plus ``MAX_ONLINE_REPLACEMENTS`` essais, les plus anciens d'abord ; les
+        suivants restent en ligne, signalés ``rotation_cap``.
+
         Sans ``lots:publish``, rien : ils restent signalés dans ``due_online``.
         """
         if PUBLISH not in grant["permissions"]:
@@ -358,8 +385,14 @@ class LotsPublisher(LotsComposer):
             require(grant, PUBLISH)
             engine = LotsEngine(self.store, value_ceiling_cents=lots_ceiling_cents(grant))
             plans = self.plan_online(db, engine, due_online(db, lot_rotation_days(db)))
+        plans, capped = cap_replacements(plans)
+        capped_lines = [
+            {"sale_id": e["sale_id"], "listing_id": e["listing_id"], "code": "rotation_cap"}
+            for e in capped
+        ]
         report: Card = {"planned": [self.line(p) for p in plans]}
         if dry_run:
+            report["skipped"] = capped_lines
             return {"online_rotation": report}
         report.update(replaced=[], failed=[], skipped=[])
         stop: Optional[AgentError] = None
@@ -383,6 +416,7 @@ class LotsPublisher(LotsComposer):
                     report["failed"].append({**where, "code": refused.code, "detail": str(refused)})
             except Conflict as refused:
                 report["failed"].append({**where, "code": "version_conflict", "detail": str(refused)})
+        report["skipped"].extend(capped_lines)
         return {"online_rotation": report}
 
 

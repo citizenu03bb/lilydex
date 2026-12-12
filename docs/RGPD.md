@@ -183,6 +183,9 @@ Pour une demande reçue par e-mail :
      `sudo -u pokeprice env HOME=/srv/pokeprice /opt/pokeprice/.venv/bin/python -m pokeprice.manage --data /srv/pokeprice/inventory forget <e-mail>`
      (voir [APP.md](APP.md)), puis relire les notes des lots de ce client.
      Sans `--data`, la commande viserait une autre base, vide, et n'effacerait rien ;
+   - **effacement d'une demande seulement**, le compte gardé : même forme avec
+     `forget-requests <identifiant de la demande>`, pour une demande close
+     (refusée, expirée, annulée, ou au lot annulé) ;
    - **opposition au journal technique** : pas de suppression ciblée possible
      dans journald ; répondre que le journal s'efface au bout de 3 mois.
 4. Garder la trace de la réponse (date, demande, suite donnée) dans un fichier
