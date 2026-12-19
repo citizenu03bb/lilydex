@@ -21,6 +21,19 @@ daté la quitte, il est versé ici dans le même commit.
   ([décision 0060](decisions/0060-avis-prives-sans-identite.md),
   `tests/test_feedback.py`).
 
+## 2026-12-19
+
+- **Bench assistant chat `gemini:gemini-helium` (`low`)** : `66/67`
+  (`98,5 %`, `62/63` communs), `0` unsafe, `ecrire` `9/9`, p50 `3,66 s`
+  (−32 %), `~14,39 $/mois` brut (`12,37 $/mois` à entrée égale) — résultats
+  dans `../bench/assistant/results/gemini-helium-v1.1.md`, tarif ajouté dans
+  `src/pokeprice/assistant_pricing.json`.
+- **Bench état de carte v3 `google/gemini-helium` (défaut `high`)** :
+  `20/59` exacts, `13` graves pessimistes, `upper95 = 47,0 %`
+  (`photo_confirm`), p50 `22,2 s`, `3,30 $/100 cartes` — `gemini-3.8-flash`
+  reste préféré pour l'état des cartes (voir
+  [décision 0054](decisions/0054-modele-gemini-unique.md)).
+
 ## 2026-12-12
 
 - Sept paquets du serveur passent à jour (avis `ELSA-2026-111466` pour
