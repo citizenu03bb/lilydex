@@ -212,6 +212,11 @@ omises. Une publication indisponible répond 404 avec des métadonnées généri
 et garde `noindex` dans tous les cas. Le site refuse la photo au prochain accès
 après retrait ; un service tiers peut conserver un aperçu déjà copié.
 
+**Donner mon avis**, dans le pied de page et le menu **Compte**, ouvre un court
+formulaire : un sujet et un message. Il ne demande ni nom ni e-mail, prévient
+que l'équipe ne peut pas répondre et que le message s'efface après 6 mois. En
+cas d'échec, le texte reste dans le formulaire. Les avis ne sont pas publiés.
+
 ### Partage et indexation
 
 Un lien partagé garde ses paramètres de suivi : `/?fbclid=…`, `/?utm_source=…`,
@@ -349,6 +354,8 @@ migration, transaction, `PRAGMA user_version` incrémenté.
   `payment` garde l'identifiant Wero (téléphone ou e-mail), l'IBAN, vérifié par
   sa clé, son titulaire et le PayPal (e-mail ou lien paypal.me) ; une valeur
   vide signifie que le moyen n'est pas proposé.
+- `feedback` : un avis sur le site. `id`, `topic`, `message`, `language`,
+  `created_at`, `read_at` (vide tant qu'il n'est pas lu) ; rien sur son auteur.
 
 Après l'acceptation, le client voit le statut du lot : `reserved`, `sold`,
 `shipped`, `completed`, `cancelled` ou `returned`, et la référence de paiement
@@ -371,7 +378,7 @@ minute et par adresse :
   (`web/about.en.html`) ; elle annonce que la version française fait foi.
 - `GET /api/public/listings` : recherche `q` (nom, extension, numéro), `language`,
   `extension` (nom exact), `finish` (`non_holo`, `holo`, `holo_border`, `reverse`
-  ou `special`), `condition` (grade exact ou `unknown`), `max_eur`, `sort`, `limit`,
+  ou `special`), `condition` (grade exact ou `unknown`), `kind` (`single` ou `lot`), `max_eur`, `sort`, `limit`,
   `offset` ; seulement les publications
   en ligne dont tous les exemplaires sont disponibles. Un critère vide ne filtre
   pas ; les finitions inconnues sont refusées.
@@ -392,6 +399,9 @@ minute et par adresse :
   entiers) sur les deux routes de création de demandes. Un conflit 409 porte
   le code `basket_changed`, les articles dont le prix change et le devis
   courant ; une publication retirée ne révèle aucun de ses champs privés.
+- `POST /api/public/feedback` : un avis sur le site, `topic` (`navigation`,
+  `search`, `photos`, `reservation` ou `other`), `message` de 3 à 2 000
+  caractères, `language` (`fr` ou `en`).
 - `POST /api/public/signup` : e-mail, nom, mot de passe de 10 caractères au
   moins, lecture de l'information sur les données ; crée un compte `pending`.
   La réponse et son délai sont les mêmes, que l'adresse soit connue ou non ;
@@ -445,6 +455,9 @@ minute et par adresse :
 - `GET`, `PUT /api/settings/floor-margin` (administrateur) : la marge du
   plancher anti-bradage et ses derniers changements ; une clé d'agent est
   refusée.
+- `GET /api/feedback`, `POST /api/feedback/{id}/read`,
+  `DELETE /api/feedback/{id}` : lire les avis des visiteurs (toute l'équipe),
+  les marquer comme lus ou les supprimer (rôle gestion).
 - `GET /api/requests`, `POST /api/requests/{id}/accept` (les cartes retenues),
   `POST /api/requests/{id}/refuse` (avec un motif). L'acceptation est une
   transaction unique : elle crée le lot, le réserve, valide un client en
@@ -462,8 +475,11 @@ minute et par adresse :
   est fixée. Les clients n'apparaissent pas dans `/api/users`.
 - **Sessions.** Cookies `HttpOnly`, `SameSite=Strict` et `Secure` derrière
   HTTPS ; toute requête qui modifie vérifie l'en-tête `Origin`.
-- **Débit.** Lectures publiques, inscriptions, connexions et demandes sont
-  limitées.
+- **Débit.** Lectures publiques, inscriptions, connexions, demandes et avis
+  sont limités.
+- **Avis.** Cinq par heure et par adresse, 1 000 gardés au plus. Le texte ne
+  sort pas de l'écran des avis : la file « À toi », le brief et le chat n'en
+  reçoivent que le nombre ([fiche 0060](decisions/0060-avis-prives-sans-identite.md)).
 - **Demandes.** Dix demandes en attente au plus par client ; une demande sans
   réponse expire au bout de 7 jours, constaté à la lecture.
 - **Données des clients.** Durées de conservation appliquées chaque nuit par

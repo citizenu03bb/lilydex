@@ -23,6 +23,7 @@ from .routes.accounts import register_accounts
 from .routes.context import build_services
 from .routes.copies import register_copies, register_copy_images
 from .routes.exports import register_exports
+from .routes.feedback import register_feedback
 from .routes.floor_requests import register_floor_requests
 from .routes.hooks import build_hooks
 from .routes.intake import register_intake
@@ -148,6 +149,10 @@ def create_app(
     app.state.rate_limits["guest"] = guests
 
     register_public_requests(app, ctx)
+
+    app.state.rate_limits["feedback"] = ctx.limits.feedback
+
+    register_feedback(app, ctx)
 
     register_accounts(app, ctx)
 

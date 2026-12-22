@@ -1,7 +1,7 @@
 """The web application's rate limiters, built once per application.
 
 The limiters themselves are ``pokeprice.ratelimit.SlidingWindow``; this module
-builds the four the routes count against and the ``public_rate`` dependency.
+builds the five the routes count against and the ``public_rate`` dependency.
 ``create_app`` publishes them on ``app.state.rate_limits`` for the tests.
 """
 
@@ -22,6 +22,7 @@ class Limits:
     public_hits: SlidingWindow
     signups: SlidingWindow
     guests: SlidingWindow
+    feedback: SlidingWindow
     client_of: Callable[..., Any]
     public_rate: Callable[..., Any]
 
@@ -42,11 +43,13 @@ def build_limits() -> Limits:
 
     signups = SlidingWindow(5, 3600)
     guests = SlidingWindow(5, 3600)
+    feedback = SlidingWindow(5, 3600)
     return Limits(
         failures=failures,
         public_hits=public_hits,
         signups=signups,
         guests=guests,
+        feedback=feedback,
         client_of=client_of,
         public_rate=public_rate,
     )

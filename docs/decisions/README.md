@@ -66,6 +66,7 @@ l'ancienne passe au statut « remplacée ».
 | [0057](0057-effacer-des-demandes-closes.md) | Des demandes closes s'effacent une à une, le compte du client gardé | 2026-12-09 |
 | [0058](0058-maintenance-du-serveur-par-l-agent.md) | Le serveur se met à jour et redémarre seul, selon des règles écrites dans le code | 2026-12-12 |
 | [0059](0059-deux-autonomies-metier-et-serveur.md) | Deux autonomies : maximale sur le métier, par code déterministe sur le serveur | 2026-12-12 |
+| [0060](0060-avis-prives-sans-identite.md) | Les avis des visiteurs sont privés et sans identité | 2026-12-22 |
 
 ## Écrire une fiche
 

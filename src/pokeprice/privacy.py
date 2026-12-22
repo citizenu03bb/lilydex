@@ -19,6 +19,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .feedback import purge as purge_feedback
+
 
 REFUSED_ACCOUNTS = timedelta(days=30)
 PENDING_ACCOUNTS = timedelta(days=90)
@@ -407,8 +409,10 @@ class Privacy:
                 db.execute("DELETE FROM notifications WHERE request_id=?", (request_id,))
                 db.execute("DELETE FROM request_items WHERE request_id=?", (request_id,))
                 db.execute("DELETE FROM requests WHERE id=?", (request_id,))
+            opinions = purge_feedback(db, at)
         self.record(erased, operation=operation, phase="done", request_ids=targets)
-        return {"clients": dict(Counter(reason for _, reason in due)), "requests": len(closed)}
+        return {"clients": dict(Counter(reason for _, reason in due)), "requests": len(closed),
+                "feedback": opinions}
 
     def record(self, erased, *, operation=None, phase="intent", preserve_unverified=False, request_ids=None):
         if not erased:

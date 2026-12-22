@@ -20,6 +20,8 @@ ERROR_CODES = {
     "Trop de requêtes. Réessayez dans une minute.": "too_many_requests",
     "Trop d’inscriptions depuis cette adresse. Réessayez plus tard.": "too_many_signups",
     "Trop de demandes depuis cette adresse. Réessayez plus tard.": "too_many_guest_requests",
+    "Trop d’avis depuis cette adresse. Réessayez plus tard.": "too_many_feedback",
+    "Les avis sont momentanément fermés. Réessayez plus tard.": "feedback_closed",
     "Trop de tentatives. Réessayez dans cinq minutes.": "too_many_attempts",
     "Connectez-vous pour consulter la collection.": "login_required",
     "Espace réservé aux comptes clients.": "clients_only",

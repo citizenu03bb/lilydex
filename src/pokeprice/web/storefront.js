@@ -1381,6 +1381,40 @@ $("password-form").addEventListener("submit", async (event) => {
   $("notice").hidden = false;
   } finally { releaseForm(form); }
 });
+// An opinion on the site: private, without any name or address (decision 0060).
+for (const id of ["feedback-open", "feedback-menu"]) {
+  $(id).addEventListener("click", () => {
+    $("feedback-form").hidden = false;
+    $("feedback-thanks").textContent = "";
+    formError($("feedback-form"), "");
+    $("feedback").showModal();
+    // The menu closes behind the dialog: its button can no longer take the focus.
+    if (id === "feedback-menu")
+      $("feedback").addEventListener("close", () => $("account-menu").querySelector("summary").focus(), { once: true });
+  });
+}
+$("feedback-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  try {
+    formError(form, "");
+    await call("/api/public/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        topic: form.topic.value,
+        message: form.message.value.trim(),
+        language: HOME === "/en/" ? "en" : "fr",
+      }),
+    });
+    form.reset();
+    form.hidden = true;
+    $("feedback-thanks").textContent = t("feedback.thanks");
+    $("feedback-thanks").focus();
+  } catch (error) {
+    // The text stays in the form: nothing to write again.
+    formError(form, error.message);
+  } finally { releaseForm(form); }
+});
 openLink();
 state.basket = readBasket();
 renderAccount();

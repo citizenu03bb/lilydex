@@ -155,3 +155,60 @@ async function refreshFloorRequests() {
   }
   panel.append(list);
 }
+
+// Visitors' opinions on the storefront (feedback.py): a stranger's words, always
+// written as text, never as markup.
+async function refreshFeedback() {
+  const panel = $("visitor-feedback");
+  const { items, total, unread } = await api("/feedback");
+  panel.replaceChildren();
+  panel.hidden = !items.length;
+  if (!items.length) return;
+  const title = el("h2", t("visitor_feedback.title"));
+  title.id = "visitor-feedback-title";
+  title.append(" ", el("small", t("visitor_feedback.count", { count: total, unread })));
+  panel.append(title, el("p", t("visitor_feedback.help"), "help"));
+  const list = el("ul", undefined, "visitor-feedback");
+  for (const opinion of items) {
+    const item = el("li", undefined, opinion.read_at ? undefined : "unread");
+    const head = el("p", undefined, "help");
+    if (!opinion.read_at) head.append(el("span", t("visitor_feedback.new"), "badge"), " ");
+    head.append(
+      [
+        t(`feedback.topic.${opinion.topic}`),
+        new Date(opinion.created_at).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" }),
+        t(`language.${opinion.language}`),
+      ].join(" · "),
+    );
+    item.append(head, el("p", opinion.message, "visitor-feedback-text"));
+    if (editAllowed()) {
+      const act = (path, options, done) => async () => {
+        for (const button of item.querySelectorAll("button")) button.disabled = true;
+        try {
+          await api(`/feedback/${opinion.id}${path}`, options);
+          toast(done);
+          await refreshFeedback();
+          refreshTodo().catch(() => {});
+        } catch (error) {
+          toast(error.message);
+          for (const button of item.querySelectorAll("button")) button.disabled = false;
+        }
+      };
+      const actions = el("div", undefined, "workflow-actions");
+      if (!opinion.read_at) {
+        const read = el("button", t("visitor_feedback.read"), "primary");
+        read.type = "button";
+        read.onclick = act("/read", { method: "POST" }, t("visitor_feedback.read_done"));
+        actions.append(read);
+      }
+      const remove = el("button", t("visitor_feedback.delete"));
+      remove.type = "button";
+      const erase = act("", { method: "DELETE" }, t("visitor_feedback.deleted"));
+      remove.onclick = () => confirm(t("visitor_feedback.delete_confirm")) && erase();
+      actions.append(remove);
+      item.append(actions);
+    }
+    list.append(item);
+  }
+  panel.append(list);
+}

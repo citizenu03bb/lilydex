@@ -85,7 +85,8 @@ def test_the_limiters_and_session_dependencies_come_from_the_context(tmp_path, m
     (ctx,) = seen
     limits = ctx.limits
     expected = {"public": limits.public_hits, "login": limits.failures,
-                "signup": limits.signups, "guest": limits.guests}
+                "signup": limits.signups, "guest": limits.guests,
+                "feedback": limits.feedback}
     assert list(app.state.rate_limits) == list(expected)
     for name, limiter in expected.items():
         assert app.state.rate_limits[name] is limiter, name

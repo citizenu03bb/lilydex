@@ -16,6 +16,10 @@ daté la quitte, il est versé ici dans le même commit.
   fiche, avec les mêmes mots partout ; un lot porte une pastille colorée, et le
   filtre **Type** sépare cartes seules et lots
   (`tests/test_public_storefront_p2.py`).
+- **Donner mon avis** : un visiteur envoie un avis privé sur le site, sans nom
+  ni e-mail ; l'équipe le lit dans **Lots et ventes**. Schéma 28
+  ([décision 0060](decisions/0060-avis-prives-sans-identite.md),
+  `tests/test_feedback.py`).
 
 ## 2026-12-12
 

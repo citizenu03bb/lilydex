@@ -331,6 +331,71 @@
  },
  {
   "dependencies": [
+   "public_rate"
+  ],
+  "include_in_schema": true,
+  "methods": [
+   "POST"
+  ],
+  "name": "feedback_send",
+  "only": {},
+  "path": "/api/public/feedback",
+  "response_class": "JSONResponse",
+  "response_model": null,
+  "status_code": 202
+ },
+ {
+  "dependencies": [
+   "staff",
+   "current_user"
+  ],
+  "include_in_schema": true,
+  "methods": [
+   "GET"
+  ],
+  "name": "feedback_index",
+  "only": {},
+  "path": "/api/feedback",
+  "response_class": "JSONResponse",
+  "response_model": null,
+  "status_code": null
+ },
+ {
+  "dependencies": [
+   "editor",
+   "staff",
+   "current_user"
+  ],
+  "include_in_schema": true,
+  "methods": [
+   "POST"
+  ],
+  "name": "feedback_read",
+  "only": {},
+  "path": "/api/feedback/{feedback_id}/read",
+  "response_class": "JSONResponse",
+  "response_model": null,
+  "status_code": null
+ },
+ {
+  "dependencies": [
+   "editor",
+   "staff",
+   "current_user"
+  ],
+  "include_in_schema": true,
+  "methods": [
+   "DELETE"
+  ],
+  "name": "feedback_delete",
+  "only": {},
+  "path": "/api/feedback/{feedback_id}",
+  "response_class": "JSONResponse",
+  "response_model": null,
+  "status_code": null
+ },
+ {
+  "dependencies": [
    "client",
    "current_user"
   ],

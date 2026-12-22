@@ -776,3 +776,4 @@ lilydex-filter-bar { display: block; }
 /* A lot is told apart from a single card at a glance; the price stands out. */
 .badge-lot { background: #ac4c3c; border-color: #ac4c3c; color: #fffaf3; font-weight: 600; }
 .tile-head .price { font-weight: 700; }
+#feedback-thanks:empty { display: none; }

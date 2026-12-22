@@ -19,6 +19,7 @@ from ..cardmarket_guide import CardmarketGuide
 from ..catalogue_image import CatalogueImages
 from ..condition_assessment import ConditionService, read_condition
 from ..edition_check import EditionCheckService, EditionSuggester
+from ..feedback import Feedback
 from ..floor_requests import FloorRequests
 from ..intake import IntakeService, catalogue_candidates, read_photo_with_model
 from ..inventory import Store
@@ -60,6 +61,7 @@ class AppContext:
     catalogue_images: CatalogueImages
     audience: Audience
     storefront: Storefront
+    feedback: Feedback
     notifier: Notifier
     web_push: WebPush | None
     reservations: Reservations
@@ -173,6 +175,7 @@ def build_services(
     catalogue_images = CatalogueImages(store, variant_catalogue.fetch)
     audience = Audience(store.root, allowed_hosts)
     storefront = Storefront(store)
+    feedback = Feedback(store)
     # Seller alerts: each channel is off until its environment variables are set.
     notifier = Notifier(store, channels_from_env(store=store), public_origin)
     web_push = next((c for c in notifier.channels if isinstance(c, WebPush)), None)
@@ -263,6 +266,7 @@ def build_services(
         catalogue_images=catalogue_images,
         audience=audience,
         storefront=storefront,
+        feedback=feedback,
         notifier=notifier,
         web_push=web_push,
         reservations=reservations,

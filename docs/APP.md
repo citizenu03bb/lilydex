@@ -268,7 +268,8 @@ dans cet ordre : les demandes de la vitrine à accepter ou refuser avant leur
 expiration, les prix sous le plancher anti-bradage à trancher ([fiche 0030](decisions/0030-derogations-plancher.md)), les
 lots vendus à expédier, les lots réservés dont le paiement est à vérifier,
 puis les photos à reprendre, dans l'ordre du classeur comme le panneau
-« Photos à reprendre ». Trois éléments s'affichent ; « Voir les autres »
+« Photos à reprendre », et enfin le nombre d'avis de visiteurs à lire, sans
+leur texte. Trois éléments s'affichent ; « Voir les autres »
 déroule la suite. Chaque carte a un bouton qui ouvre l'écran existant : la
 demande dans Ventes, le lot, ou la ligne de photo à prendre.
 
@@ -1232,13 +1233,21 @@ pour le rattachement au compte. Ni le profil courant ni le nom et l'adresse
 copiés dans un lot ne prouvent l'origine de ces anciennes demandes. Supprimer
 son compte ne les détruit pas ; le vendeur les traite séparément.
 
+### Les avis des visiteurs
+
+Les avis envoyés depuis la vitrine s'affichent dans **Lots et ventes**, sous
+les demandes, les non lus d'abord : sujet, date, langue de la page et message.
+Ils n'ont ni nom ni adresse, et personne ne peut y répondre. **Marquer comme
+lu** les retire de la file « À toi » ; **Supprimer** les efface. La purge
+nocturne les efface après 6 mois ([fiche 0060](decisions/0060-avis-prives-sans-identite.md)).
+
 ### Les données des clients
 
 Les durées annoncées sur `/a-propos` sont appliquées chaque nuit, avant la
 sauvegarde, par `pokeprice-manage purge` : compte refusé effacé 30 jours après
 l'inscription ; compte jamais validé, 90 jours après l'inscription ou la
 dernière demande ; demande sans suite
-(refusée, expirée, annulée), 6 mois après ; client sans demande depuis 3 ans,
+(refusée, expirée, annulée) et avis de visiteur, 6 mois après ; client sans demande depuis 3 ans,
 effacé avec ses demandes. Les durées sont dans `privacy.py` : en changer une,
 c'est changer la notice aussi.
 

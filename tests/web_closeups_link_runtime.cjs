@@ -20,7 +20,7 @@ async function run(search, role) {
     editAllowed: () => true,
     refreshSummary: async () => {},
     refreshPhotoRequests: async () => {},
-    refreshFloorRequests: async () => {},
+    refreshFeedback: async () => {}, refreshFloorRequests: async () => {},
     toast: () => {},
     restoreLocation: () => {},
     changeView: () => {},

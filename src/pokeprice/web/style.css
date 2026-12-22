@@ -1837,6 +1837,20 @@ dialog.card-viewer::backdrop {
 .storefront-requests {
   margin-bottom: 16px;
 }
+ul.visitor-feedback {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.visitor-feedback li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.visitor-feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .request-lines {
   list-style: none;
   padding: 0;
