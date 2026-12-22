@@ -34,6 +34,13 @@ element("filters", "FORM").reset = () => {
   for (const id of ["q", "max", "extension", "language", "finish", "condition"]) elements[id].value = "";
   elements.sort.value = "recent";
 };
+// The page as the scroll sees it: the filter bar ends at BAR_END, 200px high.
+const BAR_END = 450;
+const page = { y: 0, phone: true, still: false };
+element("storefront-filters", "LILYDEX-FILTER-BAR").getBoundingClientRect = () => ({ bottom: BAR_END - page.y, height: 200 });
+elements["storefront-filters"].style = {};
+element("to-top");
+const brand = { focus: () => { focused = "brand"; } };
 const classes = new Set();
 const windowEvents = {};
 const pending = [];
@@ -48,11 +55,18 @@ const context = vm.createContext({
   el: (tag, text) => ({ tagName: tag.toUpperCase(), textContent: text }),
   document: {
     body: { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c), toggle: (c,on) => on ? classes.add(c) : classes.delete(c) } },
-    querySelector: () => ({ refreshChips: () => refreshes++ }),
+    querySelector: selector => selector === ".top .brand" ? brand : ({ refreshChips: () => refreshes++ }),
   },
   window: {
     addEventListener: (type, fn) => windowEvents[type] = fn,
-    matchMedia: () => ({ addEventListener: (_, fn) => media.change = fn }),
+    matchMedia: query => ({
+      get matches() { return query.includes("reduced-motion") ? page.still : page.phone; },
+      addEventListener: (_, fn) => media.change = fn,
+    }),
+    innerHeight: 800,
+    get scrollY() { return page.y; },
+    scrollTo(x, y) { page.y = typeof x === "object" ? x.top : y; page.behavior = x?.behavior; },
+    scrollBy(_, y) { page.y += y; },
   },
   state: { offset: 0, items: [], total: 0, request: 0 }, PAGE: 48,
   fetch: url => new Promise((resolve, reject) => pending.push({ url, resolve, reject })),
@@ -311,4 +325,62 @@ const respond = (request, body, ok = true, status = ok ? 200 : 500) =>
   assert.equal(elements.error.hidden, true);
   assert.equal(focused, "q");
   assert(refreshes > 0);
+
+  // On a phone the scrolled-away form becomes a fixed bar, without a jump.
+  const scroll = y => { page.y = y; windowEvents.scroll(); };
+  scroll(300);
+  assert(!classes.has("filters-stuck"));
+  assert.equal(elements["to-top"].hidden, true);
+  scroll(1000);
+  assert(classes.has("filters-stuck"));
+  assert.equal(elements["storefront-filters"].style.minHeight, "200px");
+  assert.equal(elements["to-top"].hidden, true);
+  scroll(5000);
+  assert.equal(elements["to-top"].hidden, false);
+
+  // Closing unchanged filters comes back to the same cards.
+  elements["filter-open"].handlers.click();
+  assert.equal(page.y, 0);
+  assert(!classes.has("filters-stuck"));
+  assert.equal(elements["to-top"].hidden, true);
+  windowEvents.keydown({ key: "Escape" });
+  assert.equal(page.y, 5000);
+  assert(classes.has("filters-stuck"));
+  assert.equal(focused, "filter-open");
+
+  // Changed criteria show the first results, with the bar still in place.
+  elements["filter-open"].handlers.click();
+  elements.finish.value = "holo";
+  const changed = context.load();
+  respond(pending.at(-1), result([card("holo")], 1));
+  await changed;
+  elements["filter-close"].handlers.click();
+  assert.equal(page.y, BAR_END - 64 + 1);
+  assert(classes.has("filters-stuck"));
+
+  // So does a search typed in the bar, once its answer is there.
+  scroll(5000);
+  const typed = context.search();
+  assert.equal(page.y, 5000);
+  respond(pending.at(-1), result([card("typed")], 1));
+  await typed;
+  assert.equal(page.y, BAR_END - 64 + 1);
+
+  // The way up moves the focus too and respects reduced motion.
+  scroll(5000);
+  elements["to-top"].handlers.click();
+  assert.equal(page.y, 0);
+  assert.equal(page.behavior, "smooth");
+  assert.equal(focused, "brand");
+  page.still = true;
+  elements["to-top"].handlers.click();
+  assert.equal(page.behavior, "auto");
+
+  // A computer keeps the ordinary form.
+  scroll(5000);
+  page.phone = false;
+  media.change({ matches: false });
+  assert(!classes.has("filters-stuck"));
+  assert.equal(elements["storefront-filters"].style.minHeight, "");
+  assert.equal(elements["to-top"].hidden, true);
 })().catch(error => { console.error(error); process.exit(1); });
