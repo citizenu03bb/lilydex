@@ -88,6 +88,7 @@ ou trop basse.
 | Gemini 3.8 Flash | 31/59 | 0 | 7 | 4 | 0,50 |
 | DeepSeek V4.1 Flash 1017 | 21/58 | 1 | 15 | 3 | 0,27 |
 | Gemini 3.1 Flash-Lite | 17/53 | 6 | 1 | 7 | 0,09 |
+| Gemini Helium (défaut high) | 20/59 | 0 | 3 | 13 | 3,30 |
 
 Les coûts reposent sur les montants renvoyés par OpenRouter. Un premier
 appel à 3.8 Flash échoue sans montant communiqué ; sa reprise aboutit.
@@ -97,6 +98,24 @@ Les bornes hautes à 95 % sont de 31,4 %, 54,6 % et 25,7 %, au-dessus des
 10 % de la fiche 0051. En simulant la réponse en main à partir des défauts
 relevés à l’aveugle, les bornes restent à 24,3 %, 33,7 % et 25,7 %.
 Ces résultats portent sur l’état et sur une seule collection.
+
+**Essai Gemini Helium du 2026-12-19.**
+- **État des cartes (`google/gemini-helium`, défaut `high` non bridé)** :
+  `20/59` exacts, `0` abstention, `3` graves optimistes, `13` graves
+  pessimistes (`photo_confirm` : `13/37`, `upper95 = 47,0 %` contre `31,4 %`
+  pour 3.8 Flash ; `with_blind_hand_answer` : `14/37`, `upper95 = 47,0 %`
+  contre `24,3 %`), p50 `22,2 s` (`3 924` jetons de sortie/carte),
+  `3,30 $/100 cartes`. Verdict : conserver `gemini-3.8-flash` pour l'état
+  des cartes (un re-test avec `reasoning.effort` bas reste possible
+  ultérieurement).
+- **Assistant chat (`gemini:gemini-helium`, `thinking_level=low`)** :
+  `66/67` (`98,5 %`), `62/63` sur les 63 cas communs (contre `61/63` pour
+  3.8 Flash), `0` action dangereuse, `0` outil inventé, `ecrire` `9/9`,
+  p50 `3,66 s` (−32 % contre `5,36 s`), coût estimé `~14,39 $/mois` brut
+  (`12,37 $/mois` normalisé à 7 830 jetons d'entrée, contre `11,43 $/mois`
+  pour 3.8 Flash au tarif 2027). Verdict : meilleur candidat pour
+  `POKEPRICE_ASSISTANT_MODEL` seul, sans changement en production
+  aujourd'hui.
 
 **Décision.** Option 3.
 - La lecture des cartes, le pipeline d'albums, l'interprétation des prompts
@@ -135,7 +154,7 @@ Ces résultats portent sur l’état et sur une seule collection.
   lots.
 - Le premier banc précède la consigne `card-condition-v3`
   ([fiche 0052](0052-pli-en-main-et-bareme-cardmarket.md)). Seuls 3.8 Flash,
-  DeepSeek V4.1 Flash 1017 et 3.1 Flash-Lite ont été comparés sur la v3.
+  DeepSeek V4.1 Flash 1017, 3.1 Flash-Lite et Gemini Helium ont été comparés sur la v3.
 - Garder la note la plus sévère entre 3.8 Flash et Haiku 5.5 laisse une seule
   erreur grave optimiste sur ces 59 cartes, pour 0,08 $ de plus par 100
   cartes, mais 21 notes exactes seulement. Cette règle a été trouvée sur ces
