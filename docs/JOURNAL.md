@@ -12,6 +12,10 @@ daté la quitte, il est versé ici dans le même commit.
 - Vitrine sur téléphone : la recherche, **Filtres** et le tri restent à l'écran
   dans une barre compacte, et **↑ Haut** remonte en haut de page
   (`tests/storefront_filters_runtime.cjs`, `tests/browser/storefront.spec.cjs`).
+- Vitrine : « État à confirmer » est expliqué au-dessus de la grille et dans la
+  fiche, avec les mêmes mots partout ; un lot porte une pastille colorée, et le
+  filtre **Type** sépare cartes seules et lots
+  (`tests/test_public_storefront_p2.py`).
 
 ## 2026-12-12
 

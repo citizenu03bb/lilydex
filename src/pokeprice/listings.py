@@ -593,7 +593,7 @@ class Storefront:
 
     def search(
         self, query="", language="", max_cents=None, sort="recent", limit=48, offset=0,
-        *, extension="", finish="", condition="",
+        *, extension="", finish="", condition="", kind="",
     ):
         """Filter all available publications before sorting and pagination."""
         from .inventory import normalized
@@ -637,6 +637,8 @@ class Storefront:
         for row in rows:
             items = cards.get(row["id"], [])
             if not items:
+                continue
+            if kind and (kind == "lot") != (len(items) > 1):
                 continue
             # A lot must contain a card satisfying all card-level criteria.
             # Its price and contents remain those of the whole publication.

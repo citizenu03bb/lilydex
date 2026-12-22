@@ -29,9 +29,10 @@ element("extension", "SELECT", [option("")]);
 element("language", "SELECT", ["", "fr", "en"].map(option));
 element("finish", "SELECT", ["", "holo", "reverse"].map(option));
 element("condition", "SELECT", ["", "MT", "NM", "NM/EX", "EX", "GD", "LP", "PL", "PO", "unknown"].map(option));
+element("kind", "SELECT", ["", "single", "lot"].map(option));
 element("sort", "SELECT", ["recent", "price", "price_desc", "name"].map(option));
 element("filters", "FORM").reset = () => {
-  for (const id of ["q", "max", "extension", "language", "finish", "condition"]) elements[id].value = "";
+  for (const id of ["q", "max", "extension", "language", "finish", "condition", "kind"]) elements[id].value = "";
   elements.sort.value = "recent";
 };
 // The page as the scroll sees it: the filter bar ends at BAR_END, 200px high.
@@ -152,6 +153,18 @@ const respond = (request, body, ok = true, status = ok ? 200 : 500) =>
   assert.equal(elements.condition.options.find(o => o.value === "NM/EX").disabled, false);
   context.writeFilters();
   assert.match(location.hash, /condition=NM%2FEX/);
+  location.hash = "#type=lot";
+  context.readFilters();
+  assert.equal(elements.kind.value, "lot");
+  context.writeFilters();
+  assert.equal(location.hash, "#type=lot");
+  const lots = context.load();
+  assert.equal(new URL(pending.at(-1).url, "https://example.test").searchParams.get("kind"), "lot");
+  respond(pending.pop(), result([card("lot")], 1));
+  await lots;
+  location.hash = "#type=invented";
+  context.readFilters();
+  assert.equal(elements.kind.value, "");
   location.hash = "#condition=invented";
   context.readFilters();
   assert.equal(elements.condition.value, "");

@@ -31,8 +31,11 @@ sécurité des contenus reste inchangée.
 
 Les vignettes montrent toute la photo, sans en recadrer les bords. Une seule
 phrase explique leur provenance. L'état estimé ne devient pas une affirmation :
-une vignette sans état confirmé indique « État à confirmer ». Un lot porte son
-nombre de cartes et précise que son prix concerne l'ensemble. Dans **Ma
+une vignette sans état confirmé indique « État à confirmer ». La phrase
+au-dessus de la grille et la fiche expliquent ces mots : personne n'a encore
+vérifié l'état carte en main, il faut se fier à la photo. Un lot porte une pastille
+colorée, « Lot · N cartes », et précise que son prix concerne l'ensemble ; ses
+énergies offertes sont annoncées à part. Dans **Ma
 sélection**, chaque ligne montre aussi le recto de la première carte.
 
 Le panier conserve une sélection sur l’appareil. Au rechargement, à son ouverture
@@ -65,8 +68,8 @@ aucune demande. Cette règle s’applique avec ou sans compte.
 
 **Public**, pour une carte publiée dont tous les exemplaires sont disponibles :
 photo du recto (et du verso s'il est photographié, sinon la fiche le dit), nom,
-extension, numéro, langue, variante, état **s'il est confirmé** (sinon « état
-non confirmé : voir la photo »), tampon et distribution, prix affiché et sa
+extension, numéro, langue, variante, état **s'il est confirmé** (sinon « État
+à confirmer : voir la photo »), tampon et distribution, prix affiché et sa
 date, identifiant de la publication.
 
 Le tri « Les plus récentes » range les publications par jour, puis par nom : une
@@ -79,7 +82,7 @@ catalogue TCGdex dans les autres langues (`catalog_names`) : « eevee » trouve
 en moins, changée ou inversée) dans les mots de cinq lettres ou plus, et la
 page annonce des résultats approchés.
 
-Les filtres **Extension**, **Langue**, **Budget max**, **Finition**, **État** et le tri
+Les filtres **Extension**, **Langue**, **Budget max**, **Finition**, **État**, **Type** et le tri
 sont visibles sur ordinateur. Sur téléphone, la recherche et le tri restent
 accessibles ; **Filtres** ouvre une vue dédiée avec les mêmes champs, le nombre
 de critères actifs, la remise à zéro et **Voir les N annonces**. Fermer cette
@@ -111,6 +114,8 @@ Le serveur applique tous les critères avant la pagination de 48 publications.
 Le compteur indique le total des annonces correspondantes, cartes seules et
 lots compris. Pour un lot, Langue, Extension, Finition et État doivent correspondre
 à un **même exemplaire** ; la recherche textuelle examine l'ensemble du lot.
+**Type** garde les cartes seules ou les lots ; un lot est une publication de
+plusieurs exemplaires, énergies offertes comprises.
 Le budget porte sur le prix du lot entier, dont la fiche conserve toutes les
 cartes. Une carte réservée ou retirée fait disparaître toute sa publication.
 
@@ -120,7 +125,7 @@ disponibles, indépendamment du filtre et de la page courants (`languages`,
 pas assimilée à « Normale ». La finition affichée et filtrée reste celle de
 l'exemplaire, selon la même liste de libellés publics que la fiche.
 
-Le filtre d'état utilise uniquement le grade confirmé. **Non renseigné** réunit
+Le filtre d'état utilise uniquement le grade confirmé. **À confirmer** réunit
 les grades absents ou non confirmés, même si la gestion possède une estimation.
 NM/EX est distinct de NM et EX ; MT reste reconnu pour les grades historiques.
 Un lot peut correspondre à plusieurs états sans que tous ses membres les
@@ -131,7 +136,7 @@ publication disparaît.
 Chaque carte a son adresse, `/carte/<identifiant de la publication>`, que la
 fiche permet de copier. Une carte retirée renvoie 404 avec la vitrine et un
 message. Les filtres s'écrivent après le `#`
-(`/#q=eevee&langue=en&extension=Jungle&finition=reverse&condition=EX&tri=price`) :
+(`/#q=eevee&langue=en&extension=Jungle&finition=reverse&condition=EX&type=single&tri=price`) :
 le serveur ne les voit pas, et `/` garde sa redirection des anciens liens de
 gestion. Le bouton Retour ferme la fiche ouverte. Les vignettes sont des liens
 vers cette adresse : un clic ouvre la fiche sur place, un clic milieu ou

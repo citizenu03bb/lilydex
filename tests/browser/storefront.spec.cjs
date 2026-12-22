@@ -73,7 +73,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
           await ready(page, 1);
           await expect(page.locator('#condition')).toHaveValue('unknown');
           expect(page.url()).toContain('condition=unknown');
-          expect((await page.locator('.filter-chip').allTextContents()).join(' ')).toMatch(/Non renseigné|Not specified/);
+          expect((await page.locator('.filter-chip').allTextContents()).join(' ')).toMatch(/À confirmer|To be confirmed/);
           if (mobile) {
             await activate('#filter-apply');
             await expect(page.locator('#filter-open')).toBeFocused();
@@ -109,6 +109,16 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
           await page.locator('#condition').selectOption('NM');
           await ready(page, 1);
           expect(new URL(await page.locator('.tile-open').getAttribute('href'), BASE).pathname).toBe(`${home}carte/${fixtureData.single}`);
+          await activate(mobile ? '#filter-reset' : '#filters-clear');
+          await ready(page, 3);
+          await page.locator('#kind').selectOption('lot');
+          await ready(page, 1);
+          expect(new URL(await page.locator('.tile-open').getAttribute('href'), BASE).pathname).toBe(`${home}carte/${fixtureData.lot}`);
+          expect(page.url()).toContain('type=lot');
+          await expect(page.locator('.badge-lot')).toHaveText(lang === 'fr' ? 'Lot · 2 cartes' : 'Lot · 2 cards');
+          await page.locator('#kind').selectOption('single');
+          await ready(page, 2);
+          await expect(page.locator('.badge-lot')).toHaveCount(0);
           await activate(mobile ? '#filter-reset' : '#filters-clear');
           await ready(page, 3);
           if (mobile) {

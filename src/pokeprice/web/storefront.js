@@ -214,7 +214,7 @@ function facts(item) {
     [item.set_name, item.number].filter(Boolean).join(" · "),
     language(item.language),
     // An unconfirmed condition is hidden by the server: say so instead.
-    item.condition ? t("item.condition", { condition: item.condition }) : t("item.condition_unconfirmed"),
+    item.condition ? t("item.condition", { condition: item.condition }) : t("item.condition_see_photo"),
     item.finish && t(`finish.${item.finish}`, {}, item.finish),
     item.stamp && t("item.stamp", { stamp: item.stamp }),
     item.distribution,
@@ -252,10 +252,7 @@ function tile(listing, index) {
     figure.append(adaptivePhoto(listing, first, "front", "grid", "", false, priority));
   }
   if (listing.items.length > 1) {
-    const gifts = offered(listing).length;
-    const count = paid(listing).length;
-    figure.append(el("span", gifts ? t("tile.cards_offered", { count, offered: gifts })
-      : t("tile.cards", { count }), "badge"));
+    figure.append(el("span", t("tile.lot", { count: paid(listing).length }), "badge badge-lot"));
   }
   const text = el("div", undefined, "tile-text");
   const head = el("div", undefined, "tile-head");
@@ -264,10 +261,11 @@ function tile(listing, index) {
   if (listing.items.length === 1) {
     text.append(el("p", [first.set_name, first.number].filter(Boolean).join(" · "), "tile-facts"));
     text.append(el("p", [language(first.language), first.finish && t(`finish.${first.finish}`, {}, first.finish)].filter(Boolean).join(" · "), "tile-spec"));
-    text.append(el("p", first.condition ? t("item.condition", { condition: first.condition }) : t("tile.condition_pending"), "tile-state"));
+    text.append(el("p", first.condition ? t("item.condition", { condition: first.condition }) : t("item.condition_unconfirmed"), "tile-state"));
   } else {
     text.append(el("p", t("tile.lot_facts"), "tile-facts"));
-    text.append(el("p", t("tile.lot_spec"), "tile-spec"));
+    const gifts = offered(listing).length;
+    text.append(el("p", gifts ? t("tile.lot_offered", { count: gifts }) : t("tile.lot_spec"), "tile-spec"));
   }
   open.append(figure, text);
   open.addEventListener("click", (event) => {
@@ -385,6 +383,8 @@ function show(listing, replace = false, recordView = true) {
     block.append(list);
     body.append(block);
   }
+  if (paid(listing).some((item) => !item.condition))
+    body.append(el("p", t("detail.condition_help"), "help"));
   const gifts = offered(listing);
   if (gifts.length) {
     const block = el("section", undefined, "detail-item detail-offered");
@@ -604,7 +604,8 @@ refreshLanguageLink();
 // links on / keep their redirect.
 const FILTERS = [
   ["q", "q"], ["extension", "extension"], ["language", "langue"],
-  ["max", "max"], ["finish", "finition"], ["condition", "condition"], ["sort", "tri"],
+  ["max", "max"], ["finish", "finition"], ["condition", "condition"],
+  ["kind", "type"], ["sort", "tri"],
 ];
 function writeFilters() {
   const query = new URLSearchParams();
@@ -973,6 +974,7 @@ async function load(reset = true) {
   if ($("extension").value) query.set("extension", $("extension").value);
   if ($("finish").value) query.set("finish", $("finish").value);
   if ($("condition").value) query.set("condition", $("condition").value);
+  if ($("kind").value) query.set("kind", $("kind").value);
   if ($("max").value) query.set("max_eur", $("max").value);
   $("error").hidden = true;
   $("filter-error").hidden = true;

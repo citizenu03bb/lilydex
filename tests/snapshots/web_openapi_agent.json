@@ -9679,6 +9679,21 @@
      },
      {
       "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "enum": [
+        "",
+        "single",
+        "lot"
+       ],
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "max_eur",
       "required": false,
       "schema": {
