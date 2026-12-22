@@ -1060,32 +1060,76 @@ async function load(reset = true) {
   if (retryFocused) $("results").focus();
 }
 
+// On a phone, once the search form has scrolled away it comes back as a compact
+// bar fixed at the top. Its place in the page stays reserved: nothing jumps.
+const phone = window.matchMedia("(max-width: 700px)");
+const STUCK_BAR = 64; // Height of the compact bar, also in storefront.css.
+const isStuck = () => document.body.classList.contains("filters-stuck");
+function followScroll() {
+  const bar = $("storefront-filters");
+  const browsing = phone.matches && !document.body.classList.contains("filters-open");
+  const { bottom, height } = bar.getBoundingClientRect();
+  const stuck = browsing && bottom <= STUCK_BAR;
+  if (stuck !== isStuck()) {
+    bar.style.minHeight = stuck ? `${height}px` : "";
+    document.body.classList.toggle("filters-stuck", stuck);
+  }
+  $("to-top").hidden = !browsing || window.scrollY < 2 * window.innerHeight;
+}
+window.addEventListener("scroll", followScroll, { passive: true });
+window.addEventListener("resize", followScroll);
+$("to-top").addEventListener("click", () => {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The button is about to disappear: the focus goes up with the page.
+  document.querySelector(".top .brand").focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+});
+// New criteria typed in the compact bar: show the first results, not the middle.
+function showResults() {
+  window.scrollBy(0, Math.ceil($("storefront-filters").getBoundingClientRect().bottom) - STUCK_BAR + 1);
+  followScroll();
+}
+async function search() {
+  await load();
+  if (isStuck()) showResults();
+}
+
 function closeFilters() {
+  if (!document.body.classList.contains("filters-open")) return;
   document.body.classList.remove("filters-open");
   $("filter-open").setAttribute("aria-expanded", "false");
+  // Back to the same cards, or to the first results if the criteria changed.
+  const from = state.filtersFrom;
+  if (from?.stuck && from.hash !== location.hash) showResults();
+  else if (from) window.scrollTo(0, from.y);
+  followScroll();
 }
 $("filter-open").addEventListener("click", () => {
+  state.filtersFrom = { y: window.scrollY, stuck: isStuck(), hash: location.hash };
   document.body.classList.add("filters-open");
+  followScroll();
+  window.scrollTo(0, 0);
   $("filter-open").setAttribute("aria-expanded", "true");
   $("extension").focus();
 });
 $("filter-close").addEventListener("click", () => {
   closeFilters();
-  $("filter-open").focus();
+  $("filter-open").focus({ preventScroll: true });
 });
 $("filter-apply").addEventListener("click", () => {
   if (!$("filter-error").hidden) return load(state.retryReset);
   closeFilters();
-  $("filter-open").focus();
+  $("filter-open").focus({ preventScroll: true });
 });
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("filters-open")) {
     closeFilters();
-    $("filter-open").focus();
+    $("filter-open").focus({ preventScroll: true });
   }
 });
-window.matchMedia("(max-width: 700px)").addEventListener("change", (event) => {
+phone.addEventListener("change", (event) => {
   if (!event.matches) closeFilters();
+  followScroll();
 });
 function clearFilters() {
   clearTimeout(typing);
@@ -1111,12 +1155,12 @@ $("filters").addEventListener("input", () => {
   state.request++;
   updateFilterUI();
   filterLoading();
-  typing = setTimeout(() => load(), 250);
+  typing = setTimeout(search, 250);
 });
 $("filters").addEventListener("submit", (event) => {
   event.preventDefault();
   clearTimeout(typing);
-  load();
+  search();
 });
 $("more").addEventListener("click", () => {
   state.offset = state.items.length;

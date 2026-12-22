@@ -7,6 +7,12 @@
 Une page qui décrit le fonctionnement ne porte pas de date : quand un passage
 daté la quitte, il est versé ici dans le même commit.
 
+## 2026-12-22
+
+- Vitrine sur téléphone : la recherche, **Filtres** et le tri restent à l'écran
+  dans une barre compacte, et **↑ Haut** remonte en haut de page
+  (`tests/storefront_filters_runtime.cjs`, `tests/browser/storefront.spec.cjs`).
+
 ## 2026-12-12
 
 - Sept paquets du serveur passent à jour (avis `ELSA-2026-111466` pour

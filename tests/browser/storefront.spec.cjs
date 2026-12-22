@@ -11,6 +11,47 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
         locale: lang === 'fr' ? 'fr-FR' : 'en-GB',
       });
 
+      if (mobile) test('barre compacte et retour en haut', async ({ page }, info) => {
+        const home = lang === 'en' ? '/en/' : '/';
+        await page.goto(home);
+        await ready(page, 3);
+        await expect(page.locator('#to-top')).toBeHidden();
+        // Three fixture cards are too few to scroll: make room below them.
+        await page.evaluate(() => { document.querySelector('#results').style.paddingBottom = '4000px'; });
+        await page.evaluate(() => window.scrollTo(0, 3000));
+        await expect(page.locator('body')).toHaveClass(/filters-stuck/);
+        expect(await page.evaluate(() => scrollY)).toBe(3000);
+        const bar = await page.locator('#filters').boundingBox();
+        expect(bar.y).toBe(0);
+        expect(bar.height).toBe(64);
+        for (const selector of ['#q', '#filter-open', '#sort', '#to-top']) {
+          const box = await page.locator(selector).boundingBox();
+          expect(box.height, selector).toBeGreaterThanOrEqual(44);
+          expect(box.width, selector).toBeGreaterThanOrEqual(44);
+          expect(box.x + box.width, selector).toBeLessThanOrEqual(width);
+        }
+        await noOverflow(page);
+        await snapshot(page, info, 'sticky-bar');
+
+        await page.locator('#filter-open').tap();
+        await expect(page.locator('#to-top')).toBeHidden();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#filter-open')).toBeFocused();
+        expect(await page.evaluate(() => scrollY)).toBe(3000);
+
+        await page.locator('#sort').selectOption('price');
+        await page.waitForFunction(() => scrollY < 1000);
+        await expect(page.locator('body')).toHaveClass(/filters-stuck/);
+        await expect(page.locator('.tile').first()).toBeInViewport();
+
+        await page.evaluate(() => window.scrollTo(0, 3000));
+        await page.locator('#to-top').tap();
+        await page.waitForFunction(() => scrollY === 0);
+        await expect(page.locator('.top .brand')).toBeFocused();
+        await expect(page.locator('#to-top')).toBeHidden();
+        await expect(page.locator('body')).not.toHaveClass(/filters-stuck/);
+      });
+
       test('filtres, zoom, toucher et clavier', async ({ page, fixtureData, audit }, info) => {
         const home = lang === 'en' ? '/en/' : '/';
         const activate = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();

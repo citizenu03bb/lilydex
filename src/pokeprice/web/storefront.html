@@ -69,7 +69,7 @@
           <p class="filter-help">{{t:filters.help}}</p>
           <div class="search-row">
           <label class="search"
-            >{{t:filters.search}}<input
+            ><span class="label-text">{{t:filters.search}}</span><input
               id="q"
               type="search"
               maxlength="200"
@@ -117,7 +117,7 @@
           <details class="condition-guide"><summary>{{t:condition.guide}}</summary><p id="condition-help">{{t:condition.help}}</p><p>{{t:condition.grades}}</p></details>
           </div>
           <label class="sort-field"
-            >{{t:filters.sort}}<select id="sort">
+            ><span class="label-text">{{t:filters.sort}}</span><select id="sort">
               <option value="recent">{{t:sort.recent}}</option>
               <option value="price">{{t:sort.price}}</option>
               <option value="price_desc">{{t:sort.price_desc}}</option>
@@ -158,6 +158,7 @@
       <p class="more"><button id="more" type="button" hidden>{{t:results.more}}</button></p>
       </section>
     </main>
+    <button id="to-top" class="to-top" type="button" aria-label="{{t:nav.top.label}}" hidden><span aria-hidden="true">{{t:nav.top}}</span></button>
     <footer class="foot">
       <p>{{t:footer.reserve}}</p>
       <p>{{t:footer.unofficial}}</p>

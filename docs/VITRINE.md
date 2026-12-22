@@ -86,6 +86,13 @@ de critères actifs, la remise à zéro et **Voir les N annonces**. Fermer cette
 vue ou appuyer sur Échap conserve les critères et ramène le focus au bouton.
 Les critères actifs s'affichent aussi sous forme de boutons à retirer.
 
+Sur téléphone, quand le formulaire quitte l'écran, une barre compacte reste en
+haut avec la recherche, **Filtres** et le tri. Fermer **Filtres** sans rien
+changer ramène aux mêmes cartes ; un critère modifié ramène aux premiers
+résultats. Après deux hauteurs d'écran, **↑ Haut** remonte en haut de page, et
+le focus avec lui ; le défilement est immédiat si le système demande moins
+d'animations.
+
 La vue Filtres conserve la recherche, le compteur et les critères actifs à
 l'écran. Les changements s'appliquent immédiatement ; la fermeture conserve les
 choix. Le titre principal reste accessible et le lien d'évitement mène toujours

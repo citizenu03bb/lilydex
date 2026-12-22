@@ -743,3 +743,32 @@ form[aria-busy="true"] button.primary { opacity: .6; cursor: progress; }
   .filters-open .condition-guide { display: block; }
   #detail.photo-mode .stage.photo-zoom-frame { height: calc(100dvh - 290px); max-height: calc(100dvh - 290px); }
 }
+
+/* Phone: the compact search bar (64px, STUCK_BAR in storefront.js) and the way up. */
+lilydex-filter-bar { display: block; }
+.to-top { display: none; }
+@media (max-width: 700px) {
+  /* Focus and anchors never land under the fixed bar. */
+  html:has(.filters-stuck) { scroll-padding-top: 76px; }
+  .filters-stuck .filters {
+    position: fixed; z-index: 5; inset: 0 0 auto; height: 64px; padding: 0 15px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--paper); border-bottom: 1px solid var(--line);
+  }
+  .filters-stuck .search-row { flex: 1; min-width: 0; align-items: center; gap: 8px; }
+  .filters-stuck .filter-toggle { flex: none; }
+  .filters-stuck .sort-field { flex: 0 0 96px; }
+  .filters-stuck .filters .sort-field select { width: 100%; text-overflow: ellipsis; }
+  .filters-stuck .active-filter-chips { display: none; }
+  /* Still announced by screen readers. */
+  .filters-stuck .label-text, .filters-stuck .filters .count, .filters-stuck .search-status {
+    position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .to-top {
+    display: block; position: fixed; z-index: 5; right: 15px;
+    bottom: calc(15px + env(safe-area-inset-bottom)); min-width: 48px; min-height: 48px;
+    padding: 10px 16px; border: 1px solid var(--control-border, var(--border-strong)); border-radius: 24px;
+    background: var(--card); color: var(--ink); font-size: 14px; box-shadow: var(--shadow-lg);
+  }
+}

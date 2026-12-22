@@ -39,6 +39,8 @@
 
   "nav.skip": "Aller à la recherche",
   "nav.home": "accueil",
+  "nav.top": "↑ Haut",
+  "nav.top.label": "Haut de page",
   "nav.label": "Réservation et compte",
   "account.menu": "Compte et apparence",
   "account.label": "Compte",
