@@ -1,5 +1,8 @@
 """Close-up shots in series (decision 0048): administrators only.
 
+A condition series (decision 0056) asks both faces out of sleeve and the
+crease question on every card in scope, the agent's requests aside.
+
 The queue is the review agent's verdict in simulation on the cards in scope; a
 shot goes through the copy's photo path, then the card is read again and the
 agent decides on it after the response.
@@ -35,12 +38,13 @@ def register_closeups(app, ctx: AppContext, hooks: Hooks):
             "import_id": values.import_id or None,
             "album": values.album or None,
             "copy_ids": values.copy_ids or None,
+            "preset": values.preset or None,
         }
 
     @app.post("/api/closeups/queue")
     def closeup_queue(values: CloseupScope, tasks: BackgroundTasks, user=Depends(admin)):
         try:
-            result = closeups.queue(**scope(values))
+            result = closeups.queue(**scope(values), series=values.series)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         # A shot whose reading was lost (a restart) is read again now.
@@ -59,14 +63,17 @@ def register_closeups(app, ctx: AppContext, hooks: Hooks):
         tasks: BackgroundTasks,
         version: int = Query(ge=1),
         view: Literal["front", "back", "holo", "corner"] = "front",
+        series: Literal["requests", "condition"] = "requests",
         user=Depends(admin),
     ):
         data = await read_photo_body(request)
+        # A condition series keeps a grade a person confirmed (decision 0056).
         result = save_copy_photo(
-            store, copy_id, data, version, side_of(view), view == "holo", user["username"]
+            store, copy_id, data, version, side_of(view), view == "holo", user["username"],
+            keep_condition=series == "condition" and view in ("front", "back"),
         )
         side = "photo" if side_of(view) == "front" else "back_photo"
-        closeups.record_shot(copy_id, view, result[side], user["username"])
+        closeups.record_shot(copy_id, view, result[side], user["username"], series)
         hooks.in_background(tasks, closeups.after_shot, copy_id)
         return {"copy_id": copy_id, "version": result["version"], "view": view}
 

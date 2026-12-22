@@ -430,11 +430,18 @@ class BinderUpload(Model):
 
 
 class CloseupScope(Model):
-    """The cards of a close-up series (0048): an import, an album or copies."""
+    """The cards of a close-up series (0048): an import, an album, copies or a preset.
+
+    ``series="condition"`` (0056): both faces out of sleeve and the crease
+    question on every card, not only the agent's requests; ``preset="creases"``
+    implies it.
+    """
 
     import_id: str = Field(default="", max_length=80)
     album: str = Field(default="", max_length=120)
     copy_ids: list[str] = Field(default_factory=list, max_length=500)
+    preset: Literal["", "creases"] = ""
+    series: Literal["requests", "condition"] = "requests"
 
 
 class ReviewApplySettings(Model):
