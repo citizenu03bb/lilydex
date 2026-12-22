@@ -52,6 +52,43 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
         await expect(page.locator('body')).not.toHaveClass(/filters-stuck/);
       });
 
+      test.describe('avis', () => {
+        test.use({ allowedWrites: ['POST /api/public/feedback'] });
+        test('avis sur le site : échec sans perte, envoi et focus', async ({ page }, info) => {
+          await page.goto(lang === 'en' ? '/en/' : '/');
+          await ready(page, 3);
+          await page.locator('#feedback-open').click();
+          await expect(page.locator('#feedback')).toHaveJSProperty('open', true);
+          await noOverflow(page);
+          await page.locator('#feedback select').selectOption('photos');
+          await page.locator('#feedback textarea').fill('Les photos sont nettes.');
+          await snapshot(page, info, 'feedback');
+          // Answered here: the shared server's limiter would stop the sixth run.
+          let status = 429;
+          const bodies = [];
+          await page.route('**/api/public/feedback', route => {
+            bodies.push(route.request().postDataJSON());
+            return route.fulfill({ status, json: status === 202 ? { ok: true } : { detail: 'Trop', code: 'too_many_feedback' } });
+          });
+          await page.locator('#feedback button.primary').click();
+          await expect(page.locator('#feedback .error')).toBeVisible();
+          await expect(page.locator('#feedback textarea')).toHaveValue('Les photos sont nettes.');
+          status = 202;
+          await page.locator('#feedback button.primary').click();
+          await expect(page.locator('#feedback-thanks')).toBeFocused();
+          await expect(page.locator('#feedback-form')).toBeHidden();
+          expect(bodies[1]).toEqual({ topic: 'photos', message: 'Les photos sont nettes.', language: lang });
+          await page.keyboard.press('Escape');
+          await expect(page.locator('#feedback-open')).toBeFocused();
+          await page.locator('#account-menu summary').click();
+          await page.locator('#feedback-menu').click();
+          await expect(page.locator('#feedback-form')).toBeVisible();
+          await expect(page.locator('#feedback textarea')).toHaveValue('');
+          await page.keyboard.press('Escape');
+          await expect(page.locator('#account-menu summary')).toBeFocused();
+        });
+      });
+
       test('filtres, zoom, toucher et clavier', async ({ page, fixtureData, audit }, info) => {
         const home = lang === 'en' ? '/en/' : '/';
         const activate = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();

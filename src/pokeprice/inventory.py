@@ -21,7 +21,7 @@ from .valuation import (
 )
 from .variant_pricing import category, compatible_quote, pricing_issue
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 
 def now():
@@ -335,6 +335,10 @@ class Store:
 
                 # Only a base that already served carries its server's value over.
                 migrate_lot_max_margin(db, seed_from_env=version != 0)
+            if db.execute("PRAGMA user_version").fetchone()[0] == 27:
+                from .feedback import FEEDBACK_SCHEMA
+
+                db.executescript(FEEDBACK_SCHEMA)
             db.execute("PRAGMA journal_mode=WAL")
         from .reference_service import ReferenceService
 

@@ -291,6 +291,12 @@ class GuestRequest(RequestCreate):
     consent: Literal[True]
 
 
+class FeedbackCreate(Model):
+    topic: Literal["navigation", "search", "photos", "reservation", "other"]
+    message: str = Field(min_length=3, max_length=2000)
+    language: Literal["fr", "en"] = "fr"
+
+
 class PasswordSet(Model):
     token: str = Field(min_length=20, max_length=100)
     password: str = Field(min_length=10, max_length=256)

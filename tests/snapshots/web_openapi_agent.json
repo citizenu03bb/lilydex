@@ -2442,6 +2442,43 @@
     "title": "ExpectedCopy",
     "type": "object"
    },
+   "FeedbackCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "language": {
+      "default": "fr",
+      "enum": [
+       "fr",
+       "en"
+      ],
+      "title": "Language",
+      "type": "string"
+     },
+     "message": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Message",
+      "type": "string"
+     },
+     "topic": {
+      "enum": [
+       "navigation",
+       "search",
+       "photos",
+       "reservation",
+       "other"
+      ],
+      "title": "Topic",
+      "type": "string"
+     }
+    },
+    "required": [
+     "topic",
+     "message"
+    ],
+    "title": "FeedbackCreate",
+    "type": "object"
+   },
    "FloorDecision": {
     "additionalProperties": false,
     "properties": {
@@ -8176,6 +8213,96 @@
     "summary": "Export"
    }
   },
+  "/api/feedback": {
+   "get": {
+    "operationId": "feedback_index_api_feedback_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Feedback Index"
+   }
+  },
+  "/api/feedback/{feedback_id}": {
+   "delete": {
+    "operationId": "feedback_delete_api_feedback__feedback_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "feedback_id",
+      "required": true,
+      "schema": {
+       "title": "Feedback Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feedback Delete"
+   }
+  },
+  "/api/feedback/{feedback_id}/read": {
+   "post": {
+    "operationId": "feedback_read_api_feedback__feedback_id__read_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "feedback_id",
+      "required": true,
+      "schema": {
+       "title": "Feedback Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feedback Read"
+   }
+  },
   "/api/floor-requests": {
    "get": {
     "operationId": "floor_request_index_api_floor_requests_get",
@@ -9598,6 +9725,42 @@
      }
     },
     "summary": "Photo Requests"
+   }
+  },
+  "/api/public/feedback": {
+   "post": {
+    "operationId": "feedback_send_api_public_feedback_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feedback Send"
    }
   },
   "/api/public/listings": {

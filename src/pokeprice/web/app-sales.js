@@ -337,6 +337,7 @@ function matchesSalesFilter(sale, filter) {
 }
 async function loadSales() {
   if (typeof refreshTodo === "function") refreshTodo().catch(() => {});
+  if (typeof refreshFeedback === "function") refreshFeedback().catch(() => {});
   await loadRequests();
   const sales = await api("/sales");
   const filter = $("sales-filter")?.value || "active";

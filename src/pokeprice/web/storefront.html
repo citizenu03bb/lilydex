@@ -42,6 +42,7 @@
             <button id="logout" type="button" hidden>{{t:account.logout}}</button>
             <button id="login-open" type="button">{{t:login.title}}</button>
             <button id="signup-open" type="button">{{t:signup.title}}</button>
+            <button id="feedback-menu" type="button">{{t:feedback.open}}</button>
             <lilydex-theme-picker></lilydex-theme-picker>
           </div>
         </details>
@@ -167,6 +168,7 @@
     <footer class="foot">
       <p>{{t:footer.reserve}}</p>
       <p>{{t:footer.unofficial}}</p>
+      <p><button id="feedback-open" class="text-button" type="button">{{t:feedback.open}}</button></p>
       <p class="seller"><a href="{{home}}a-propos">{{t:footer.about}}</a> · <a href="{{home}}conditions">{{t:footer.conditions}}</a> · <a href="/gestion">{{t:footer.seller}}</a></p>
     </footer>
     <dialog id="how" aria-labelledby="how-title">
@@ -261,6 +263,25 @@
         <p class="error" role="alert" hidden></p>
         <button class="primary">{{t:basket.send}}</button>
       </form>
+    </dialog>
+    <dialog id="feedback" aria-labelledby="feedback-title">
+      <form method="dialog"><button class="close" aria-label="{{t:common.close}}">×</button></form>
+      <h2 id="feedback-title">{{t:feedback.title}}</h2>
+      <form id="feedback-form" class="stack">
+        <p class="help">{{t:feedback.help}}</p>
+        <label>{{t:feedback.topic}}<select name="topic">
+          <option value="navigation">{{t:feedback.topic.navigation}}</option>
+          <option value="search">{{t:feedback.topic.search}}</option>
+          <option value="photos">{{t:feedback.topic.photos}}</option>
+          <option value="reservation">{{t:feedback.topic.reservation}}</option>
+          <option value="other">{{t:feedback.topic.other}}</option>
+        </select></label>
+        <label>{{t:feedback.message}}<textarea name="message" rows="5" required minlength="3" maxlength="2000"></textarea></label>
+        <p class="help">{{t:feedback.data_html}}</p>
+        <p class="error" role="alert" hidden></p>
+        <button class="primary">{{t:feedback.send}}</button>
+      </form>
+      <p id="feedback-thanks" class="notice" role="status" tabindex="-1"></p>
     </dialog>
     <dialog id="password" aria-labelledby="password-title">
       <form method="dialog"><button class="close" aria-label="{{t:common.close}}">×</button></form>

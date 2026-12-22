@@ -111,6 +111,21 @@ modèle. Les brouillons tirés des échanges signalés sont des fichiers sépar�
 que l'opérateur garde sans données réelles et retire quand ils ne servent
 plus ([guide](APP.md#lassistant)).
 
+### 7. Avis des visiteurs
+
+| | |
+|---|---|
+| Finalité | Améliorer le site à partir de ce que les visiteurs en disent |
+| Base légale | Intérêt légitime à améliorer le service (art. 6.1.f) |
+| Personnes | Visiteurs qui envoient un avis |
+| Données | Sujet, message, langue de la page, date. Ni nom, ni e-mail, ni adresse IP, ni compte ne sont enregistrés avec l'avis ; le formulaire demande de ne pas écrire d'information personnelle. L'envoi figure, sans son texte, dans le journal technique (traitement 2) |
+| Accès | Équipe de gestion ; le texte n'est transmis ni aux agents ni au modèle du chat |
+| Durées | 6 mois, ou avant si l'équipe le supprime |
+
+Une demande d'effacement se traite en supprimant l'avis dans **Lots et
+ventes**, à partir de sa date et de son contenu : rien d'autre ne le relie à
+une personne.
+
 ### Hors traitement
 
 Les photos envoyées à Gemini pour lire les cartes ne montrent que des cartes :
@@ -129,6 +144,7 @@ avant la sauvegarde, par `pokeprice-manage purge`, et doivent rester identiques 
 | Compte client jamais validé | 90 jours après l'inscription ou la dernière demande |
 | Demande sans suite (refusée, expirée, annulée) | 6 mois |
 | Client sans demande depuis 3 ans | effacé, avec ses demandes |
+| Avis d'un visiteur | 6 mois |
 | Compteurs de limitation de débit | quelques minutes à une heure, en mémoire, perdus au redémarrage |
 | Journal technique (journald) | 3 mois |
 | Empreintes de visite et leur sel | effacement programmé chaque nuit dans l'heure après minuit, heure de Paris, par un minuteur indépendant |

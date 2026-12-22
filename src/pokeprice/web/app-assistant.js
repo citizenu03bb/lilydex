@@ -44,6 +44,8 @@ function todoText(item) {
       title: t("todo.item.payment", { title: d.title, total: todoMoney(d.total_cents) }),
       reason: d.paid ? t("todo.reason.paid") : t("todo.reason.payment"),
     };
+  if (item.kind === "feedback")
+    return { title: t("todo.item.feedback", { count: d.count }), reason: t("todo.reason.feedback") };
   return { title: item.title, reason: item.reason };
 }
 async function followTodo(action) {

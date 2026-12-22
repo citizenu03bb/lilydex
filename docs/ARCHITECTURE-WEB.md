@@ -43,6 +43,7 @@ noms que les tests et d'autres modules lui demandent (`__all__`).
 | `public.py` | API publique : recherche, inscription, devis, demandes des invités, annonces |
 | `accounts.py` | Compte d'un client et administration des comptes clients |
 | `client_requests.py` | Demandes d'achat des clients, côté gestion |
+| `feedback.py` | Avis des visiteurs : envoi depuis la vitrine, lecture par l'équipe |
 | `floor_requests.py` | Dérogations au plancher anti-bradage |
 | `copies.py` | Exemplaires : listes, détail, corrections, références, prix, photos |
 | `capture.py` | Séances de saisie d'une page de classeur |
@@ -89,7 +90,7 @@ parties, chargées l'une après l'autre dans cet ordre :
 | `app-sales.js` | Demandes de la vitrine, clients, audience, ventes, paiement, marge plancher, rotation des lots, comptes |
 | `app-controls.js` | Les écouteurs de la page : dialogues, vues, connexion, historique, recherche, filtres, pagination, sélection, prix, lots |
 | `app-intake.js` | Préparation des photos, saisie, dialogue photo, ajout d'album |
-| `app-requests.js` | Photos demandées par l'agent de revue, prix sous le plancher |
+| `app-requests.js` | Photos demandées par l'agent de revue, prix sous le plancher, avis des visiteurs |
 | `app-moves.js` | Déplacements groupés et leur annulation |
 | `app-assistant.js` | L'assistant « À toi » |
 | `app-boot.js` | Le démarrage, seul |

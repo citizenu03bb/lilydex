@@ -90,11 +90,11 @@ def test_retention_periods(shop):
     result = Privacy(store).purge(at)
     assert result == {
         "clients": {"Compte refusé": 1, "Compte jamais validé": 1, "Client inactif": 1},
-        "requests": 1,
+        "requests": 1, "feedback": 0,
     }
     assert {c["email"] for c in admin.get("/api/clients").json()} == {"recent@example.org", "fidele@example.org"}
     assert [r["id"] for r in fidele.get("/api/me/requests").json()] == [kept_sale["id"]]
-    assert Privacy(store).purge(at) == {"clients": {}, "requests": 0}
+    assert Privacy(store).purge(at) == {"clients": {}, "requests": 0, "feedback": 0}
     assert sum(json.loads(line)["phase"] == "intent" for line in Privacy(store).log.read_text().splitlines()) == 3
 
 

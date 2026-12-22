@@ -15,12 +15,13 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from .agent_review import run_events
+from .feedback import Feedback
 
 # Groups in the queue, most urgent first: a request expires, a paid lot waits
 # for its parcel, a photo can wait for the next session at the binder.
-RANK = {"request": 10, "floor": 20, "ship": 30, "payment": 40, "photo": 50}
+RANK = {"request": 10, "floor": 20, "ship": 30, "payment": 40, "photo": 50, "feedback": 60}
 # Rough minutes per item, for the morning estimate only.
-MINUTES = {"request": 3, "floor": 2, "ship": 10, "payment": 2, "photo": 1}
+MINUTES = {"request": 3, "floor": 2, "ship": 10, "payment": 2, "photo": 1, "feedback": 2}
 VIEWS = ("front", "back", "holo", "corner")
 
 
@@ -171,6 +172,24 @@ def floor_items(floor_requests):
     return source
 
 
+def feedback_items(store):
+    """One item for all unread opinions: a count, never a visitor's words (0060)."""
+
+    def source():
+        count = Feedback(store).unread()
+        if not count:
+            return []
+        return [Item(
+            kind="feedback", id="feedback",
+            title=f"{count} avis de visiteurs à lire" if count > 1 else "1 avis de visiteur à lire",
+            reason="Envoyé depuis la vitrine : le lire, puis le marquer comme lu.",
+            action={"view": "sales", "target": "visitor-feedback"},
+            data={"count": count},
+        )]
+
+    return source
+
+
 class Todo:
     """The sources in one queue; ``register`` adds one (name, function)."""
 
@@ -180,6 +199,7 @@ class Todo:
         if photo_requests is not None:
             self.register("photos", photo_items(photo_requests))
         self.register("reservations", reservation_items(store))
+        self.register("feedback", feedback_items(store))
         # Only when the floor service exists (decision 0030).
         if floor_requests is not None:
             self.register("floor", floor_items(floor_requests))
@@ -287,7 +307,8 @@ def brief_text(brief):
     done, waiting = brief["done_since"], brief["waiting"]
     kinds = {}
     for item in waiting:
-        kinds[item["kind"]] = kinds.get(item["kind"], 0) + 1
+        count = item["data"]["count"] if item["kind"] == "feedback" else 1
+        kinds[item["kind"]] = kinds.get(item["kind"], 0) + count
     if waiting:
         title = f"À toi : {len(waiting)} chose{'s' if len(waiting) > 1 else ''}, environ {brief['minutes']} min"
     else:
@@ -315,7 +336,7 @@ def brief_text(brief):
     lines.append("Fait : " + (", ".join(made) if made else "rien de nouveau") + ".")
     labels = {"request": "demande(s) à répondre", "floor": "dérogation(s) de plancher",
               "ship": "lot(s) à expédier", "payment": "paiement(s) à vérifier",
-              "photo": "photo(s) à reprendre"}
+              "photo": "photo(s) à reprendre", "feedback": "avis à lire"}
     todo = [f"{kinds[k]} {labels[k]}" for k in RANK if kinds.get(k)]
     if todo:
         lines.append("À toi : " + ", ".join(todo) + ".")
