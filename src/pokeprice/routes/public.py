@@ -26,6 +26,7 @@ def register_public_search(app, ctx: AppContext):
         extension: str = Query(default="", max_length=200),
         finish: Literal["", "non_holo", "holo", "holo_border", "reverse", "special"] = "",
         condition: Literal["", "MT", "NM", "NM/EX", "EX", "GD", "LP", "PL", "PO", "unknown"] = "",
+        kind: Literal["", "single", "lot"] = "",
         max_eur: Decimal | None = Query(default=None, ge=0, le=10000000),
         sort: Literal["recent", "price", "price_desc", "name"] = "recent",
         limit: int = Query(default=48, ge=1, le=96),
@@ -34,7 +35,7 @@ def register_public_search(app, ctx: AppContext):
     ):
         return storefront.search(
             q, language, cents(max_eur), sort, limit, offset,
-            extension=extension, finish=finish, condition=condition,
+            extension=extension, finish=finish, condition=condition, kind=kind,
         )
 
 

@@ -74,6 +74,17 @@ def test_condition_is_public_confirmation_and_matches_one_lot_member(shop):  # n
     assert search()["conditions"] == ["unknown"]
 
 
+def test_kind_tells_lots_from_single_cards_before_pagination(shop):  # noqa: F811
+    _, visitor, _, _, single, lot = shop
+    search = lambda **query: visitor.get("/api/public/listings", params=query).json()
+    assert search()["total"] == 2
+    for kind, listing in (("single", single), ("lot", lot)):
+        found = search(kind=kind, limit=1)
+        assert found["total"] == 1 and [p["id"] for p in found["items"]] == [listing["id"]]
+        assert found["extensions"] == search()["extensions"]  # facets ignore the filter
+    assert visitor.get("/api/public/listings", params={"kind": "bundle"}).status_code == 422
+
+
 def test_media_metadata_and_generated_bytes_match_without_private_paths(shop):  # noqa: F811
     _, visitor, store, _, single, _ = shop
     name = replace_photo(store, single["items"][0]["id"])

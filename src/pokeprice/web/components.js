@@ -255,6 +255,17 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
                 }
               },
             },
+            kind: {
+              value: find("kind")?.value || "",
+              label: t("filters.chip.kind", { value: selectText("kind") }),
+              reset: () => {
+                const el = find("kind");
+                if (el) {
+                  el.value = "";
+                  el.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+              },
+            },
             max: {
               value: find("max")?.value || "",
               label: t("filters.chip.max", { value: find("max")?.value || "" }),
