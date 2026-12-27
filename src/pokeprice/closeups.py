@@ -10,6 +10,13 @@ person instead.
 A shot goes through the copy's own photo path; afterwards the card is read
 again on its new photos and the agent runs on it alone, writing only when the
 setting allows. Its verdict is logged on the copy (``closeup-review``).
+
+The condition series (decision 0056) does not wait for the agent's requests:
+each card in scope comes out of its sleeve for a flat front and back and the
+crease question, until both faces are out of sleeve and the crease is
+answered. Its ``creases`` preset gathers the cards whose crease answer counts
+most: a condition confirmed LP, PL or PO (where creases are found) and the
+cards of value (where a missed crease costs the most).
 """
 
 import json
@@ -19,7 +26,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from .agent_review import VIEW_SIDE, is_open, request_events, review_apply, run_events
-from .condition_assessment import CREASE_ANSWERS, CREASE_EVENT, latest_crease
+from .condition_assessment import (
+    CREASE_ANSWERS,
+    CREASE_EVENT,
+    GRADES,
+    latest_crease,
+    out_of_sleeve_faces,
+)
 
 SHOT_EVENT = "closeup-shot"
 REVIEW_EVENT = "closeup-review"
@@ -30,6 +43,13 @@ DEFAULT_GRID = "3x3"
 # A new reading normally comes back within a minute. Past this delay without a
 # verdict, the work after the response was lost (a restart): it is started again.
 STALE_AFTER = timedelta(minutes=10)
+# Decision 0056: the condition series, both faces out of sleeve.
+CONDITION_VIEWS = {
+    "front": "Recto hors pochette, à plat : l’état se note sur cette photo (décision 0056).",
+    "back": "Verso hors pochette, à plat : sans lui, un NM ne se confirme pas (décision 0056).",
+}
+# The ``creases`` preset: worn cards confirmed in hand, where creases are found.
+CREASE_PRESET_GRADES = ("LP", "PL", "PO")
 
 
 def side_of(view):
@@ -66,13 +86,36 @@ class Closeups:
         self.guard = threading.Lock()
         self.locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
-    def scope(self, db, *, import_id=None, album=None, copy_ids=None):
-        """Available copies in scope, in binder order."""
+    def scope(self, db, *, import_id=None, album=None, copy_ids=None, preset=None,
+              threshold_cents=1000, answered=False):
+        """Available copies in scope, in binder order.
+
+        ``preset="creases"``: the cards whose condition is confirmed LP, PL or
+        PO, whose price reaches ``threshold_cents`` or that a condition series
+        has started; without a crease answer yet, unless ``answered`` (the
+        results of the series keep them).
+        """
         query = (
             "SELECT c.id FROM copies c JOIN albums a ON a.id=c.album_id "
             "WHERE c.deleted_at='' AND c.stock_state='available'"
         )
         args: list = []
+        if preset == "creases":
+            grades = ",".join("?" * len(CREASE_PRESET_GRADES))
+            if not answered:
+                query += " AND c.id NOT IN (SELECT copy_id FROM events WHERE kind=?)"
+                args.append(CREASE_EVENT)
+            # A crease above LP, or an agent's confirmation, is lost with the
+            # series: a card started in it stays until its crease is answered.
+            query += (
+                f" AND ((c.condition_confirmed=1 AND c.condition IN ({grades}))"
+                " OR c.reference_cents>=?"
+                " OR c.id IN (SELECT copy_id FROM events WHERE kind=?"
+                " AND json_extract(after_json,'$.series')='condition'))"
+            )
+            args += [*CREASE_PRESET_GRADES, threshold_cents, SHOT_EVENT]
+        elif preset:
+            raise ValueError(f"Préréglage inconnu : {preset}.")
         if import_id:
             query += " AND c.source_key LIKE ?"
             args.append(f"binder:{import_id}:%")
@@ -117,12 +160,38 @@ class Closeups:
             taken = taken.replace(tzinfo=UTC)
         return self.clock() - taken > STALE_AFTER
 
-    def queue(self, *, import_id=None, album=None, copy_ids=None, threshold_cents=1000):
-        """The steps of a series: one card each, its views in the order of the hand."""
-        if not (import_id or album or copy_ids):
-            raise ValueError("Choisissez un import, un album ou des exemplaires.")
+    @staticmethod
+    def place(card):
+        """Where the card is, and what it is, for a step or a list."""
+        return {
+            "copy_id": card["id"],
+            "version": card["version"],
+            "album_id": card["album_id"],
+            "album": card.get("album") or "",
+            "page": card["page"],
+            "position": card["position"],
+            "name": card["name"],
+            "number": card["number"],
+            "set_name": card["set_name"],
+        }
+
+    def queue(self, *, import_id=None, album=None, copy_ids=None, preset=None,
+              series="requests", threshold_cents=1000):
+        """The steps of a series: one card each, its views in the order of the hand.
+
+        ``series="condition"`` (decision 0056, implied by a preset): the
+        missing out-of-sleeve faces and the crease question, on every card in
+        scope, whatever the agent asks.
+        """
+        if not (import_id or album or copy_ids or preset):
+            raise ValueError("Choisissez un import, un album, des exemplaires ou un préréglage.")
+        if series not in ("requests", "condition"):
+            raise ValueError(f"Série inconnue : {series}.")
         with self.store.connect() as db:
-            ids = self.scope(db, import_id=import_id, album=album, copy_ids=copy_ids)
+            ids = self.scope(db, import_id=import_id, album=album, copy_ids=copy_ids,
+                             preset=preset, threshold_cents=threshold_cents)
+        if preset or series == "condition":
+            return self.condition_queue(ids)
         report = self.review.run(
             apply=False, read=False, copy_ids=ids, threshold_cents=threshold_cents,
             trigger="closeup-queue",
@@ -135,17 +204,7 @@ class Closeups:
             shots = shot_events(db, ids)
             for copy_id in ids:
                 card = self.store.get(db, copy_id)
-                place = {
-                    "copy_id": copy_id,
-                    "version": card["version"],
-                    "album_id": card["album_id"],
-                    "album": card.get("album") or "",
-                    "page": card["page"],
-                    "position": card["position"],
-                    "name": card["name"],
-                    "number": card["number"],
-                    "set_name": card["set_name"],
-                }
+                place = self.place(card)
                 waiting = self.pending(card, shots[copy_id])
                 if waiting is not None:
                     pending.append({**place, "stale": self.stale(waiting)})
@@ -182,6 +241,7 @@ class Closeups:
                 })
         return {
             "apply": review_apply(self.store),
+            "series": "requests",
             "cards": len(ids),
             "steps": steps,
             "handed": handed,
@@ -191,23 +251,87 @@ class Closeups:
             "shots": sum(len(s["views"]) for s in steps),
         }
 
-    def record_shot(self, copy_id, view, photo, actor):
+    def condition_queue(self, ids):
+        """The condition series (decision 0056): what each card still lacks.
+
+        A face already photographed out of sleeve is not asked again; a card
+        with both faces out of sleeve and a crease answer is done. A card
+        whose faces are done but whose crease is unanswered keeps a step
+        without a photo, for the question alone.
+        """
+        grids = self.grids()
+        steps, pending = [], []
+        with self.store.connect() as db:
+            shots = shot_events(db, ids)
+            for copy_id in ids:
+                card = self.store.get(db, copy_id)
+                place = self.place(card)
+                waiting = self.pending(card, shots[copy_id])
+                if waiting is not None:
+                    pending.append({**place, "stale": self.stale(waiting)})
+                    continue
+                faces = out_of_sleeve_faces(db, card)
+                crease = latest_crease(db, copy_id)
+                views = [
+                    {"view": view, "side": view, "glint": False, "reason": reason}
+                    for view, reason in CONDITION_VIEWS.items() if view not in faces
+                ]
+                if not views and crease is not None:
+                    continue
+                steps.append({
+                    **place,
+                    "crease": crease,
+                    "grid": grids.get(card["album_id"], DEFAULT_GRID),
+                    "has_photo": bool(card["photo"]),
+                    "has_back": bool(card["back_photo"]),
+                    "views": views,
+                })
+        return {
+            "apply": review_apply(self.store),
+            "series": "condition",
+            "cards": len(ids),
+            "steps": steps,
+            "handed": [],
+            "pending": pending,
+            "resumed": [p["copy_id"] for p in pending if p["stale"]],
+            "shots": sum(len(s["views"]) for s in steps),
+        }
+
+    def record_shot(self, copy_id, view, photo, actor, series="requests"):
         with self.store.connect(write=True) as db:
             self.store.event(
                 db, copy_id, actor, SHOT_EVENT,
                 "Prise de près en série : " + view,
-                {}, {"view": view, "side": side_of(view), "photo": photo},
+                {}, {"view": view, "side": side_of(view), "photo": photo, "series": series},
             )
 
     def record_crease(self, copy_id, answer, actor):
-        """The crease answer given in hand during the series (decision 0052)."""
+        """The crease answer given in hand during the series (decision 0052).
+
+        A crease or a dent on a condition confirmed better than LP unconfirms
+        it: Cardmarket allows no bend from GD up, so the grade goes back to a
+        person (decision 0056).
+        """
         if answer not in CREASE_ANSWERS:
             raise ValueError("Réponse attendue : non, pli, enfoncement ou doute.")
         with self.store.connect(write=True) as db:
-            self.store.get(db, copy_id)  # KeyError if unknown.
+            card = self.store.get(db, copy_id)  # KeyError if unknown.
             self.store.event(
                 db, copy_id, actor, CREASE_EVENT,
                 "Pli observé en main : " + answer, {}, {"answer": answer},
+            )
+        if (
+            answer in ("pli", "enfoncement")
+            and card["condition_confirmed"]
+            and card["condition"] in GRADES
+            and GRADES.index(card["condition"]) < GRADES.index("LP")
+        ):
+            with self.store.connect() as db:
+                version = self.store.get(db, copy_id)["version"]
+            self.store.patch(
+                copy_id, {"condition_confirmed": False}, version, actor,
+                f"{answer.capitalize()} signalé en main : l’état confirmé "
+                f"({card['condition']}) dépasse LP, à noter de nouveau (décisions 0052, 0056)",
             )
 
     def after_crease(self, copy_id, threshold_cents=1000):
@@ -278,10 +402,11 @@ class Closeups:
             )
         return verdict
 
-    def results(self, *, import_id=None, album=None, copy_ids=None):
+    def results(self, *, import_id=None, album=None, copy_ids=None, preset=None):
         """The latest verdict after a series shot, per card, in binder order."""
         with self.store.connect() as db:
-            ids = self.scope(db, import_id=import_id, album=album, copy_ids=copy_ids)
+            ids = self.scope(db, import_id=import_id, album=album, copy_ids=copy_ids,
+                             preset=preset, answered=True)
             shots = shot_events(db, ids)
             out = []
             for copy_id in ids:

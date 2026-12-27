@@ -31,7 +31,7 @@ MATTE_WITH_REVERSE = {
 
 class ConditionReader:
     def __init__(self):
-        self.grade, self.quality, self.calls = "EX", "adequate", 0
+        self.grade, self.quality, self.calls = "PL", "adequate", 0
 
     def __call__(self, photos):
         self.calls += 1
@@ -121,6 +121,16 @@ def attach(client, card, color=(40, 90, 160), side="front"):
     return response.json()
 
 
+def upload_out_of_sleeve(client, card, color=(40, 90, 160), side="front"):
+    current = card_of(client, card)
+    response = client.put(
+        f"/api/copies/{card['id']}/photo?version={current['version']}&side={side}&out_of_sleeve=true",
+        content=picture(color),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def photographed(client, page=1, position=1, color=(40, 90, 160)):
     created = client.post(
         "/api/copies",
@@ -134,7 +144,7 @@ def photographed(client, page=1, position=1, color=(40, 90, 160)):
         ),
     )
     assert created.status_code == 201, created.text
-    return attach(client, created.json(), color)
+    return upload_out_of_sleeve(client, created.json(), color)
 
 
 def card_of(client, card):
@@ -155,12 +165,13 @@ def test_agent_confirms_both_halves_through_the_human_path(env):
     detail = card_of(client, card)
     assert detail["variant_confirmed"] and detail["finish"] == "holo"
     assert detail["variant_verified_by"] == ACTOR
-    assert detail["condition"] == "EX" and detail["condition_confirmed"]
+    assert detail["condition"] == "PL" and detail["condition_confirmed"]
     variant = evidence(detail, "variant-validation")[0]
     assert variant["decided_by"] == "agent" and variant["run_id"] == report["run_id"]
     assert variant["score"]["edition_margin"] >= 0.05
     condition = evidence(detail, "condition-validation")[0]
-    assert condition["decided_by"] == "agent" and condition["human_condition"] == "EX"
+    assert condition["decided_by"] == "agent" and condition["human_condition"] == "PL"
+    assert condition["score"]["out_of_sleeve"] == ["front"]
     labels = [e["reason"] for e in detail["history"] if e["kind"] == "variant-validation"]
     assert "confirmée par l’agent" in labels[0]
     provenance = json.loads(detail["observation_provenance"])
@@ -217,8 +228,10 @@ def test_a_failed_take_back_is_recorded_for_the_undo(env, monkeypatch):
 
 
 def test_price_gate_opens_without_touching_pricing(env):
-    client, review, _, _ = env
+    client, review, readers, _ = env
+    readers["condition"].grade = "NM"
     card = photographed(client)
+    upload_out_of_sleeve(client, card, (180, 180, 180), side="back")
     valuation = {"trend_cents": 300}
     before = display_price(card_of(client, card), valuation)
     assert before["price_cents"] is None
@@ -247,15 +260,15 @@ def test_valuable_copy_waits_for_its_back_at_the_sale_then_is_read_again(env):
     # Decision 0049: no request takes the card out of the binder for its back.
     assert report["confirmed"] == [] and report["photo_requests"] == []
     assert [k["copy_id"] for k in report["kept"]] == [card["id"]]
-    assert "mise en vente" in report["kept"][0]["reason"]
+    assert "personne" in report["kept"][0]["reason"] or "mise en vente" in report["kept"][0]["reason"]
     assert client.get("/api/photo-requests").json() == []
     assert not card_of(client, card)["condition_confirmed"]
-    # The back photographed for the sale settles it on the next pass.
-    attach(client, card_of(client, card), (200, 200, 200), side="back")
+    # The back photographed for the sale settles the variant; condition stays with a person (0056).
+    upload_out_of_sleeve(client, card_of(client, card), (200, 200, 200), side="back")
     report = review.run(apply=True, read=True)
     assert len(report["confirmed"]) == 1
     detail = card_of(client, card)
-    assert detail["variant_confirmed"] and detail["condition_confirmed"]
+    assert detail["variant_confirmed"] and not detail["condition_confirmed"]
     assert evidence(detail, "variant-validation")[0]["high_value"] is True
 
 
@@ -283,7 +296,7 @@ def test_a_possible_reverse_asks_for_a_holo_glint_once(env):
     card = photographed(client)
     report = review.run(apply=True, read=True)
     assert report["photo_requests"][0]["views"][0]["view"] == "holo"
-    attach(client, card_of(client, card), (90, 40, 160))
+    upload_out_of_sleeve(client, card_of(client, card), (90, 40, 160))
     # Still matte under the lamp: the variant stays as recorded (decision 0049),
     # and the condition, no longer waiting for a photo, is written (0050).
     report = review.run(apply=True, read=True)
@@ -436,10 +449,11 @@ def test_agent_confirms_the_identity_of_an_easy_imported_card(env):
     assert simulated["run_id"] is None and simulated["confirmed"] == []
     report = review.run(apply=True, read=True)
     assert [c["copy_id"] for c in report["confirmed"]] == [card["id"]]
-    assert report["human_decisions_saved"] == 3
+    # Decision 0056: binder import is in-sleeve, so identity + variant confirm while condition stays with a person.
+    assert report["human_decisions_saved"] == 2
     detail = card_of(client, card)
     assert detail["identification_status"] == "confirmed"
-    assert detail["variant_confirmed"] and detail["condition_confirmed"]
+    assert detail["variant_confirmed"] and not detail["condition_confirmed"]
     identity = evidence(detail, "identification")[-1]
     assert identity["type"] == "identity-validation" and identity["decided_by"] == "agent"
     assert identity["score"]["edition_margin"] >= 0.05
@@ -625,7 +639,7 @@ def test_an_assessment_under_an_older_protocol_is_read_again(env):
 def test_identity_is_written_while_the_corners_are_asked(env):
     client, review, readers, _ = env
     open_gate(client)
-    card = imported(client)
+    card = upload_out_of_sleeve(client, imported(client))
     readers["condition"].quality = "limited"  # Corners unreadable: a photo is asked.
     report = review.run(apply=True, read=True)
     assert [c["copy_id"] for c in report["confirmed"]] == [card["id"]]
@@ -657,7 +671,7 @@ def test_variant_is_written_when_the_condition_stays_as_recorded(env):
 
 def test_a_lone_identity_waits_for_the_gate_and_the_photo_is_still_asked(env):
     client, review, readers, _ = env
-    card = imported(client)
+    card = upload_out_of_sleeve(client, imported(client))
     readers["condition"].quality = "limited"
     assert review.run(read=False)["confirmed"] == []  # No readings yet.
     report = review.run(apply=True, read=True)
@@ -702,7 +716,7 @@ def test_a_view_already_retaken_no_longer_holds_the_variant_back(env):
     assert first["confirmed"] == [] and first["photo_requests"]
     current = card_of(client, card)
     response = client.put(
-        f"/api/copies/{card['id']}/photo?version={current['version']}&side=front",
+        f"/api/copies/{card['id']}/photo?version={current['version']}&side=front&out_of_sleeve=true",
         content=picture((70, 70, 200)),
     )
     assert response.status_code == 200, response.text
@@ -823,3 +837,115 @@ def test_a_held_facet_does_not_stop_an_open_one(env):
     assert card_of(client, second)["variant_confirmed"]
     held = card_of(client, third)
     assert not held["variant_confirmed"] and not held["condition_confirmed"]
+
+
+# -- Out-of-sleeve provenance and extremes triage (decision 0056) -------------------
+
+
+@pytest.mark.parametrize(
+    ("grade", "out_of_sleeve", "back_usable", "high_value", "quality", "action"),
+    [
+        # In-sleeve binder crops: never confirm and never ask corners.
+        ("PL", frozenset(), False, False, "adequate", "keep"),
+        ("NM", frozenset(), True, False, "adequate", "keep"),
+        ("PL", frozenset(), False, False, "limited", "keep"),
+        # High-value copies: always kept for a person even out of sleeve.
+        ("PL", frozenset({"front", "back"}), True, True, "adequate", "keep"),
+        ("NM", frozenset({"front", "back"}), True, True, "adequate", "keep"),
+        # Out-of-sleeve worn extremes: front alone suffices.
+        ("PL", frozenset({"front"}), False, False, "adequate", "confirm"),
+        ("PO", frozenset({"front"}), False, False, "adequate", "confirm"),
+        # Out-of-sleeve NM: requires both front and back out of sleeve + back_usable.
+        ("NM", frozenset({"front"}), False, False, "adequate", "keep"),
+        ("NM", frozenset({"front"}), True, False, "adequate", "keep"),
+        ("NM", frozenset({"front", "back"}), False, False, "adequate", "keep"),
+        ("NM", frozenset({"front", "back"}), True, False, "adequate", "confirm"),
+        # Out-of-sleeve noisy middle: left to a person.
+        ("EX", frozenset({"front", "back"}), True, False, "adequate", "keep"),
+        ("GD", frozenset({"front", "back"}), True, False, "adequate", "keep"),
+        ("LP", frozenset({"front", "back"}), True, False, "adequate", "keep"),
+    ],
+)
+def test_out_of_sleeve_condition_triage_matrix(
+    grade, out_of_sleeve, back_usable, high_value, quality, action
+):
+    result = {
+        "quality": quality,
+        "front_usable": True,
+        "back_usable": back_usable,
+        "suggested_condition": grade,
+        "crease": "no",
+        "explanation": "x",
+    }
+    decision = auto_condition_decision(
+        {},
+        {"stale": False, "result": result},
+        high_value=high_value,
+        out_of_sleeve=out_of_sleeve,
+    )
+    assert decision["action"] == action
+    if action == "confirm":
+        assert decision["grade"] == grade
+        assert decision["score"]["out_of_sleeve"] == sorted(out_of_sleeve)
+
+
+def test_out_of_sleeve_provenance_tracks_current_photo_hash_and_excludes_glint(env):
+    from pokeprice.condition_assessment import out_of_sleeve_faces
+
+    client, *_ = env
+    store = client.app.state.store
+    # Binder import starts in-sleeve.
+    card = imported(client)
+    with store.connect() as db:
+        assert out_of_sleeve_faces(db, store.get(db, card["id"])) == frozenset()
+
+    # A tilted holo glint shot does NOT count as out-of-sleeve for condition.
+    ver = card_of(client, card)["version"]
+    assert client.put(
+        f"/api/closeups/{card['id']}/shot?version={ver}&view=holo",
+        content=picture((10, 20, 30)),
+    ).status_code == 200
+    with store.connect() as db:
+        assert out_of_sleeve_faces(db, store.get(db, card["id"])) == frozenset()
+
+    # Direct out-of-sleeve front + back uploads establish provenance on both faces.
+    upload_out_of_sleeve(client, card, (100, 110, 120), side="front")
+    upload_out_of_sleeve(client, card, (130, 140, 150), side="back")
+    with store.connect() as db:
+        assert out_of_sleeve_faces(db, store.get(db, card["id"])) == frozenset({"front", "back"})
+
+    # Replacing front with a non-out-of-sleeve photo revokes front provenance only.
+    ver = card_of(client, card)["version"]
+    assert client.put(
+        f"/api/copies/{card['id']}/photo?version={ver}&side=front",
+        content=picture((200, 210, 220)),
+    ).status_code == 200
+    with store.connect() as db:
+        assert out_of_sleeve_faces(db, store.get(db, card["id"])) == frozenset({"back"})
+
+
+def test_out_of_sleeve_end_to_end_nm_requires_back_and_middle_stays_human(env):
+    client, review, readers, _ = env
+    # NM with front-only out of sleeve: variant confirms, condition waits for back.
+    readers["condition"].grade = "NM"
+    card = photographed(client)
+    first = review.run(apply=True, read=True, copy_ids=[card["id"]])
+    assert first["confirmed"][0]["partial"]
+    detail = card_of(client, card)
+    assert detail["variant_confirmed"] and not detail["condition_confirmed"]
+
+    # Adding an out-of-sleeve back settles NM.
+    upload_out_of_sleeve(client, card, (180, 180, 180), side="back")
+    second = review.run(apply=True, read=True, copy_ids=[card["id"]])
+    assert [c["copy_id"] for c in second["confirmed"]] == [card["id"]]
+    detail = card_of(client, card)
+    assert detail["condition_confirmed"] and detail["condition"] == "NM"
+
+    # EX even with front + back out of sleeve stays with a person.
+    readers["condition"].grade = "EX"
+    mid = photographed(client, position=2, color=(60, 120, 180))
+    upload_out_of_sleeve(client, mid, (180, 120, 60), side="back")
+    third = review.run(apply=True, read=True, copy_ids=[mid["id"]])
+    assert third["confirmed"][0]["partial"]
+    assert not card_of(client, mid)["condition_confirmed"]
+

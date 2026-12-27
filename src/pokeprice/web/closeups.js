@@ -33,7 +33,7 @@ const Closeups = (() => {
       .then(async (version) => {
         const current = version ?? (await api(`/copies/${step.copy_id}`)).version;
         const result = await api(
-          `/closeups/${step.copy_id}/shot?version=${current}&view=${view.view}`,
+          `/closeups/${step.copy_id}/shot?version=${current}&view=${view.view}&series=${queue.series || "requests"}`,
           { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } },
         );
         return result.version;
@@ -84,26 +84,30 @@ const Closeups = (() => {
     }
     const card = el("p");
     card.append(el("strong", `${step.name} ${step.number}`), document.createTextNode(` · ${step.set_name}`));
-    const what = el("p", t(`closeups.view.${view.view}`), "closeup-what");
-    const reason = el("p", view.reason, "help");
+    // Decision 0056: a condition series keeps a card whose faces are done
+    // for its crease question alone, without a photo.
+    const what = el("p", view ? t(`closeups.view.${view.view}`) : t("closeups.crease_only"), "closeup-what");
+    const reason = view ? el("p", view.reason, "help") : null;
     const more =
       step.views.length > 1
         ? el("p", t("closeups.shot_of", { index: viewIndex + 1, count: step.views.length }), "help")
         : null;
-    const take = el("button", t("closeups.take"), "primary");
+    const take = el("button", view ? t("closeups.take") : t("closeups.next"), "primary");
     take.type = "button";
     take.id = "closeups-take";
-    take.onclick = () =>
-      CardMedia.capture((file) => {
-        upload(step, view, file);
-        next(true);
-      });
+    take.onclick = view
+      ? () =>
+          CardMedia.capture((file) => {
+            upload(step, view, file);
+            next(true);
+          })
+      : () => next(false);
     const skip = el("button", t("closeups.skip"));
     skip.type = "button";
     skip.onclick = () => next(false);
     const actions = el("div", null, "intake-actions");
-    actions.append(take, skip);
-    box.append(head, place, where, card, what, ...(more ? [more] : []), reason, actions);
+    actions.append(take, ...(view ? [skip] : []));
+    box.append(head, place, where, card, what, ...(more ? [more] : []), ...(reason ? [reason] : []), actions);
     // Decision 0052: the card is in hand, a crease or a dent is told in one tap.
     if (viewIndex === 0) box.append(creaseQuestion(step));
     take.focus();
@@ -248,11 +252,16 @@ const Closeups = (() => {
       option.value = JSON.stringify(value);
       select.append(option);
     };
-    if (state.selected.size)
-      add({ copy_ids: [...state.selected.keys()] }, t("closeups.scope.selection", { count: state.selected.size }));
+    if (state.selected.size) {
+      const copy_ids = [...state.selected.keys()];
+      add({ copy_ids }, t("closeups.scope.selection", { count: state.selected.size }));
+      // Decision 0056: both faces out of sleeve and the crease, on every card.
+      add({ copy_ids, series: "condition" }, t("closeups.scope.selection_condition", { count: state.selected.size }));
+    }
     // A series link (/gestion?prises=…) brings its own list of copies.
     if (chosen?.copy_ids && !state.selected.size)
       add(chosen, t("closeups.scope.link", { count: chosen.copy_ids.length }));
+    add({ preset: "creases" }, t("closeups.scope.creases"));
     try {
       for (const item of (await api("/binder-imports")).filter((i) => i.status !== "closed"))
         add({ import_id: item.id }, t("closeups.scope.import", { album: item.album, date: item.created_at.slice(0, 10) }));

@@ -157,6 +157,22 @@ l'agent décide de nouveau sur les lectures qu'il a. Sans réponse en
 main, un pli vu par la lecture plafonne aussi la note ; une réponse en main
 l'emporte ([décision 0052](decisions/0052-pli-en-main-et-bareme-cardmarket.md)).
 
+Une carte en pochette n'appelle aucune demande de photo pour l'état : seule
+une photo hors pochette le confirme, et seulement aux extrêmes
+([décision 0056](decisions/0056-etat-hors-pochette.md)). Pour la sortir de la
+pochette, la série a un second mode, l'**état hors pochette** : sur chaque
+carte choisie, il demande le recto et le verso hors pochette qui manquent et
+la question du pli, quoi que demande l'agent ; une carte dont les deux faces
+sont déjà prises garde une étape pour la seule question. Il s'ouvre sur la
+sélection en cours ou sur le préréglage **Plis à noter** : les cartes sans
+réponse sur le pli dont l'état est confirmé LP, PL ou PO, ou dont le prix
+atteint 10 €, dans l'ordre du classeur ; une carte commencée y reste jusqu'à
+la réponse sur le pli. Une nouvelle photo retire d'ordinaire la confirmation
+de l'état ; dans une série d'état, le recto ou le verso garde celle qu'une
+personne a posée, puisque la carte en main est celle qu'elle a notée. Un pli
+ou un enfoncement signalé sur un état confirmé meilleur que LP retire la
+confirmation : la note revient à une personne.
+
 Chaque étape montre la page, la pochette sur la grille de l'import, la
 vignette actuelle et la vue à prendre : reflet (la carte inclinée sous une
 lampe rasante), coins de près (le recto hors pochette, les quatre coins nets),
