@@ -112,9 +112,13 @@ class AgentClient:
             ) from None
         except TimeoutError:
             # Connected, then silence: the server may still be working, and finish.
+            retry = (
+                "l’opération a pu aboutir. Laissez-la finir, puis réessayez avec la même clé."
+                if key
+                else "réessayez plus tard."
+            )
             raise AgentRequestError(
-                f"Le serveur agent n’a pas répondu en {timeout:g} s ; l’opération a pu aboutir. "
-                "Réessayez avec la même clé.",
+                f"Le serveur agent n’a pas répondu en {timeout:g} s ; {retry}",
                 code="timeout",
             ) from None
         except URLError:

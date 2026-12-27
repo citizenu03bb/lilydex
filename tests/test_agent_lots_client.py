@@ -174,8 +174,9 @@ def test_a_rotation_waits_longer_and_a_silence_is_not_an_unreachable_server():
     assert late.value.code == "timeout" and late.value.status is None
     assert late.value.idempotency_key == "essai-lent"
     assert "300 s" in str(late.value) and "a pu aboutir" in str(late.value)
-    with pytest.raises(AgentRequestError):
+    with pytest.raises(AgentRequestError) as read:
         client.lots_status()
+    assert read.value.code == "timeout" and "clé" not in str(read.value)  # A read has no key.
     assert client.opener.timeouts == [agent_client.ROTATE_TIMEOUT, 30] == [300, 30]
 
 

@@ -550,8 +550,9 @@ sous `/srv/pokeprice`.
   sans renouvellement. Le passage du lendemain reprend normalement.
 - **Réponse tardive.** Le client attend une rotation cinq minutes, les autres
   appels 30 s. Passé ce délai il sort en échec avec « l’opération a pu
-  aboutir » : le serveur finit seul ce qu’il a commencé. Ne relancez qu’avec
-  la clé affichée (`--key`), qui rend la réponse déjà enregistrée ; une clé
+  aboutir » : le serveur finit seul ce qu’il a commencé. Laissez-le finir
+  (`lots-status` montre les lots en ligne), puis relancez avec la clé affichée
+  (`--key`) : elle rend la réponse enregistrée à la fin de la rotation. Une clé
   neuve lancerait une autre rotation.
 
 ```bash
