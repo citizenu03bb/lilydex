@@ -7,6 +7,15 @@
 Une page qui décrit le fonctionnement ne porte pas de date : quand un passage
 daté la quitte, il est versé ici dans le même commit.
 
+## 2026-12-27
+
+- Rotation des lots : les passages des 26 et 27 décembre, notés en échec,
+  avaient abouti sur le serveur ; le client renonçait après 30 s. Une carte
+  remise en annonce ne revalorise plus toute la collection sous le verrou
+  d’écriture, et le client attend une rotation jusqu’à cinq minutes ; sans
+  réponse à temps, il dit que l’opération a pu aboutir
+  (`tests/test_agent_lots_relist.py`, `tests/test_agent_lots_client.py`).
+
 ## 2026-12-22
 
 - Vitrine sur téléphone : la recherche, **Filtres** et le tri restent à l'écran

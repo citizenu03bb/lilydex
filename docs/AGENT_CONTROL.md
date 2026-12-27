@@ -548,6 +548,11 @@ sous `/srv/pokeprice`.
   le statut et le code d’erreur du serveur : 429 `publish_quota` ou
   `draft_quota` quand le quota du jour est atteint, 401 si la clé a expiré
   sans renouvellement. Le passage du lendemain reprend normalement.
+- **Réponse tardive.** Le client attend une rotation cinq minutes, les autres
+  appels 30 s. Passé ce délai il sort en échec avec « l’opération a pu
+  aboutir » : le serveur finit seul ce qu’il a commencé. Ne relancez qu’avec
+  la clé affichée (`--key`), qui rend la réponse déjà enregistrée ; une clé
+  neuve lancerait une autre rotation.
 
 ```bash
 systemctl list-timers 'pokeprice-lots-*'

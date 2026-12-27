@@ -41,6 +41,20 @@ def client(inventory):
         yield client
 
 
+def test_listing_some_copies_values_them_as_the_whole_list_does(inventory):
+    store, _, _ = inventory
+    rows = store.listing(limit=20)["items"]
+    assert len(rows) == 7
+    for row in rows:
+        assert store.listing(copy_ids=[row["id"]])["items"] == [row]
+    some = [rows[4]["id"], rows[1]["id"], "absent"]
+    part = store.listing(copy_ids=some)
+    assert part["items"] == [rows[1], rows[4]] and part["total"] == 2  # In the order of the list.
+    assert store.listing(copy_ids=[])["items"] == []
+    with pytest.raises(ValueError, match="couverture"):
+        store.listing(copy_ids=some, review="coverage")
+
+
 def test_import_is_idempotent_and_keeps_manual_edits_and_raw_source(inventory):
     store, manifest, result = inventory
     assert result["created"] == 7

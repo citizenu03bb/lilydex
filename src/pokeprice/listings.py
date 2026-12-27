@@ -135,9 +135,8 @@ class Listings:
 
     def cards(self, copy_ids=None):
         """Copies with their valuation, as the collection listing computes it."""
-        rows = self.store.listing(limit=10**9)["items"]
-        wanted = set(copy_ids) if copy_ids is not None else None
-        return {r["id"]: r for r in rows if wanted is None or r["id"] in wanted}
+        rows = self.store.listing(limit=10**9, copy_ids=copy_ids)["items"]
+        return {r["id"]: r for r in rows}
 
     def proposal(self, copy_id):
         card = self.cards([copy_id]).get(copy_id)
@@ -179,7 +178,7 @@ class Listings:
     def publish(
         self, copy_ids, actor, *, price_cents=None, title="", lot=False,
         price_mode="manual", price_source="Prix fixé à la main",
-        waiver_by="", reason="",
+        waiver_by="", reason="", cards=None,
     ):
         """Publish one copy, or several copies as one lot at a single price.
 
@@ -190,6 +189,8 @@ class Listings:
         agent it also records a waiver request for a human (decision 0030).
         ``waiver_by`` names the account that granted one: only the absolute
         floor of 0,50 € still applies.
+        ``cards`` are these copies as ``cards()`` returns them, already read in the
+        caller's write transaction: the caller vouches that nothing changed since.
         """
         if not copy_ids or len(copy_ids) != len(set(copy_ids)):
             raise ValueError("Sélectionnez des exemplaires distincts.")
@@ -199,7 +200,8 @@ class Listings:
             raise ValueError("Plusieurs exemplaires : publiez-les en lot, ou un par un.")
         if lot and price_cents is None:
             raise ValueError("Fixez le prix du lot.")
-        cards = self.cards(copy_ids)
+        if cards is None:
+            cards = self.cards(copy_ids)
         # An imposed price keeps its origin, e.g. a trend to review later.
         override = (
             {"amount_cents": price_cents, "mode": price_mode, "source": price_source}
