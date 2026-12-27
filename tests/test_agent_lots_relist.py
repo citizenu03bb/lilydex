@@ -195,6 +195,24 @@ def test_rotation_relists_only_the_cards_the_replacement_leaves_out(shop, monkey
         assert db.execute("SELECT count(*) FROM listings WHERE state='online'").fetchone()[0] == 1 + len(listed)
 
 
+def test_relisting_values_the_cards_once_whatever_their_number(shop, monkeypatch):
+    client, service, *_ = shop
+    store = service.store
+    _, ids, listing_id = lot_of(store, [("Une", 300), ("Deux", 400), ("Trois", 500), ("Quatre", 600)])
+    asked = []
+    whole = type(store).listing
+
+    def spy(self, *args, copy_ids=None, **options):
+        asked.append(None if copy_ids is None else sorted(copy_ids))
+        return whole(self, *args, copy_ids=copy_ids, **options)
+
+    monkeypatch.setattr(type(store), "listing", spy)
+    body = unpublish(client, listing_id, listing(store, listing_id)["version"]).json()
+    assert {r["copy_id"] for r in body["relisted"]} == set(ids)
+    # One reading under the write lock, of these cards only: never one per card.
+    assert asked == [sorted(ids)]
+
+
 def test_a_card_already_listed_alone_keeps_its_listing(shop):
     client, service, *_ = shop
     store = service.store

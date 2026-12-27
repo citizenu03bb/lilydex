@@ -587,8 +587,18 @@ class Store:
         review="",
         threshold_cents=1000,
         *,
+        copy_ids=None,
         _db=None,
     ):
+        """The management list: copies with their valuation, filtered and sorted.
+
+        ``copy_ids`` values these copies only, each exactly as in the whole list:
+        what a valuation takes from the other copies is still read from all of them.
+        """
+        if copy_ids is not None and review == "coverage":
+            raise ValueError("La file de couverture se calcule sur toute la collection.")
+        # NULL keeps every copy; a JSON array has no limit on its number of ids.
+        wanted = None if copy_ids is None else json.dumps(list(copy_ids))
         with self.connect() if _db is None else nullcontext(_db) as db:
             valuation_context = self.valuation_context(db)
             # Latest TCGdex snapshot of each copy, for alert badges and filters.
@@ -612,7 +622,10 @@ class Store:
 
             quote_selections = {
                 r["id"]: current(db, r["id"])
-                for r in db.execute("SELECT id FROM copies")
+                for r in db.execute(
+                    "SELECT id FROM copies WHERE ?1 IS NULL OR id IN (SELECT value FROM json_each(?1))",
+                    (wanted,),
+                )
             }
             # Copies in an online storefront publication (single card or lot).
             published = {
@@ -622,14 +635,15 @@ class Store:
             rows = [
                 dict(r)
                 for r in db.execute(
-                    "SELECT c.*, a.name album,s.raw_json original_aliases FROM copies c JOIN albums a ON a.id=c.album_id LEFT JOIN sources s ON s.copy_id=c.id WHERE (c.deleted_at!='')=? ORDER BY "
+                    "SELECT c.*, a.name album,s.raw_json original_aliases FROM copies c JOIN albums a ON a.id=c.album_id LEFT JOIN sources s ON s.copy_id=c.id WHERE (c.deleted_at!='')=?1 "
+                    "AND (?2 IS NULL OR c.id IN (SELECT value FROM json_each(?2))) ORDER BY "
                     # Binder order: one pass through each album, page after page.
                     + (
                         "a.name COLLATE NOCASE, c.album_id, c.page, c.position, c.id"
                         if sort == "binder"
                         else "c.name COLLATE NOCASE, c.album_id,c.page,c.position,c.id"
                     ),
-                    (stock == "deleted",),
+                    (stock == "deleted", wanted),
                 )
             ]
         selected = []

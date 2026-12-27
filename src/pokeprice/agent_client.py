@@ -16,6 +16,9 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 MAX_RESPONSE = 8 * 1024 * 1024
 MAX_BINARY_RESPONSE = 128 * 1024 * 1024
 MAX_REQUEST_FILE = 65536
+# A rotation replaces online lots one after the other: well over the 30 s of a
+# plain call, and under the ten minutes its systemd unit allows.
+ROTATE_TIMEOUT = 300
 
 
 class AgentRequestError(ValueError):
@@ -23,7 +26,8 @@ class AgentRequestError(ValueError):
 
     ``status`` vaut ``None`` quand le serveur n'a pas répondu ; ``code`` est le
     code d'erreur du serveur (``stale_plan``, ``draft_quota``…) ou
-    ``unreachable`` ; ``retry_after`` reprend l'en-tête d'une réponse 429 ;
+    ``unreachable``, ou ``timeout`` quand il a reçu la requête sans répondre à
+    temps, et a pu l'exécuter ; ``retry_after`` reprend l'en-tête d'une réponse 429 ;
     ``idempotency_key`` est la clé à réutiliser pour réessayer une écriture.
     """
 
@@ -63,7 +67,7 @@ class AgentClient:
         self.token, self.timeout = token, timeout
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def request(self, path, *, parameters=None, data=None, key=None, binary=False):
+    def request(self, path, *, parameters=None, data=None, key=None, binary=False, timeout=None):
         url = self.base + path + ("?" + urlencode(parameters) if parameters else "")
         headers = {
             "Authorization": "Bearer " + self.token,
@@ -75,9 +79,10 @@ class AgentClient:
             headers["Content-Type"] = "application/json"
         if key:
             headers["Idempotency-Key"] = key
+        timeout = timeout or self.timeout
         try:
             with self.opener.open(
-                Request(url, data=body, headers=headers), timeout=self.timeout
+                Request(url, data=body, headers=headers), timeout=timeout
             ) as response:
                 maximum = MAX_BINARY_RESPONSE if binary else MAX_RESPONSE
                 content = response.read(maximum + 1)
@@ -105,17 +110,28 @@ class AgentClient:
                 code=code,
                 retry_after=retry,
             ) from None
-        except (URLError, TimeoutError):
+        except TimeoutError:
+            # Connected, then silence: the server may still be working, and finish.
+            retry = (
+                "l’opération a pu aboutir. Laissez-la finir, puis réessayez avec la même clé."
+                if key
+                else "réessayez plus tard."
+            )
+            raise AgentRequestError(
+                f"Le serveur agent n’a pas répondu en {timeout:g} s ; {retry}",
+                code="timeout",
+            ) from None
+        except URLError:
             raise AgentRequestError(
                 "Serveur agent injoignable. Réessayez la création avec la même clé.",
                 code="unreachable",
             ) from None
 
-    def idempotent(self, path, data, key=None):
+    def idempotent(self, path, data, key=None, *, timeout=None):
         """Écriture avec ``Idempotency-Key`` : une clé neuve, sauf celle d'un nouvel essai."""
         key = key or new_key()
         try:
-            return self.request(path, data=data, key=key)
+            return self.request(path, data=data, key=key, timeout=timeout)
         except AgentRequestError as exc:
             exc.idempotency_key = key
             raise
@@ -144,7 +160,7 @@ class AgentClient:
         data = {"dry_run": dry_run}
         if limit is not None:
             data["limit"] = limit
-        return self.idempotent("/lots/rotate", data, key)
+        return self.idempotent("/lots/rotate", data, key, timeout=ROTATE_TIMEOUT)
 
     def lots_cancel(self, sale_id, *, expected_version, reason):
         return self.request(

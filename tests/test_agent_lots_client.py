@@ -155,6 +155,36 @@ def test_a_failed_write_hands_back_its_generated_key():
     assert down.value.idempotency_key == client.opener.seen[0]["Idempotency-key"]
 
 
+class Silent:
+    """An opener whose server takes the request and does not answer in time."""
+
+    def __init__(self):
+        self.timeouts = []
+
+    def open(self, request, timeout):
+        self.timeouts.append(timeout)
+        raise TimeoutError("timed out")
+
+
+def test_a_rotation_waits_longer_and_a_silence_is_not_an_unreachable_server():
+    client = AgentClient(URL, "pp_agent_" + "a" * 43)
+    client.opener = Silent()
+    with pytest.raises(AgentRequestError) as late:
+        client.lots_rotate(dry_run=False, key="essai-lent")
+    assert late.value.code == "timeout" and late.value.status is None
+    assert late.value.idempotency_key == "essai-lent"
+    assert "300 s" in str(late.value) and "a pu aboutir" in str(late.value)
+    with pytest.raises(AgentRequestError) as read:
+        client.lots_status()
+    assert read.value.code == "timeout" and "clé" not in str(read.value)  # A read has no key.
+    assert client.opener.timeouts == [agent_client.ROTATE_TIMEOUT, 30] == [300, 30]
+
+
+def test_the_rotation_gives_up_before_its_systemd_unit():
+    unit = (Path(__file__).resolve().parents[1] / "deploy/pokeprice-lots-rotate.service").read_text()
+    assert "TimeoutStartSec=10min" in unit and agent_client.ROTATE_TIMEOUT < 600
+
+
 def test_cancel_and_raise_pass_the_expected_version(api):
     client, *_ = api
     plan = client.lots_plan(RECIPE)

@@ -105,10 +105,9 @@ class LotsEngine:
         ``threshold_cents`` règle le seuil de valeur de la valorisation (celui de
         ``Listings.cards`` par défaut) : les règles d'un agent prennent son plafond.
         """
-        wanted = set(copy_ids)
         options = {} if threshold_cents is None else {"threshold_cents": threshold_cents}
-        rows = self.store.listing(limit=10**9, _db=db, **options)["items"]
-        return {r["id"]: r for r in rows if r["id"] in wanted}
+        rows = self.store.listing(limit=10**9, copy_ids=copy_ids, _db=db, **options)["items"]
+        return {r["id"]: r for r in rows}
 
     @staticmethod
     def lot_exclusions(card: Optional[Card]) -> list[str]:
@@ -451,6 +450,7 @@ class LotsEngine:
                    position, condition, finish, photo
             FROM copies
             WHERE deleted_at = '' AND stock_state = 'available'
+              AND coalesce(reference_cents, 0) = 0
             ORDER BY album_id, page, position, id
         """).fetchall()
         free = [dict(r) for r in rows if r["id"] not in busy]
@@ -458,7 +458,7 @@ class LotsEngine:
         pool = []
         for c in free:
             card = cards.get(c["id"])
-            if not card or card["reference_cents"] or not (card["valuation"] or {}).get("bulk"):
+            if not card or not (card["valuation"] or {}).get("bulk"):
                 continue
             if display_price(card, card["valuation"], MANUAL_PRICE)["publishable"]:
                 pool.append(c)
@@ -991,6 +991,7 @@ class LotsEngine:
                 created = listings.publish(
                     [copy_id], actor, price_cents=price, price_mode=mode, price_source=source,
                     reason="Carte sortie d'un lot, remise en annonce unitaire",
+                    cards=cards,  # Lues sous ce verrou : une annonce ne change aucune autre carte.
                 )
             except (ValueError, KeyError) as refused:  # FloorRefusal compris : jamais attendu.
                 db.execute("ROLLBACK TO relist")
